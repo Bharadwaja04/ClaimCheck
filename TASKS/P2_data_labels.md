@@ -13,7 +13,7 @@ Your work counts **only when it is committed and pushed to GitHub by you, from y
 
 ## You own
 `data_scripts/01–07` · `data/processed/` · `labels/` · the Kaggle Dataset with `listings.jsonl` + `reviews.jsonl` ·
-**all human labelling**. You also run (Kaggle): `L5 F-V F-A S-RV F-X` once data is frozen and components are ready.
+**all human labelling**. You also run (Kaggle): `L1 L4 L7 F-R F-O S-R F-BM25` once data is frozen (`python -m claimcheck.assign p2`). **L1 (base + search tool) and L4 on `dev` are 30 Oct deliverables.**
 
 ## Tasks in order (each command has a "sanity check" — if it fails, stop and tell the lead)
 

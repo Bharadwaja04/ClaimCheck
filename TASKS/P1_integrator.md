@@ -15,7 +15,7 @@ Your work counts **only when it is committed and pushed to GitHub by you, from y
 `eval/harness.py` · `eval/metrics.py` · `eval/stats.py` · `eval/aggregate.py` · `Makefile` · `main` branch · the final tables.
 
 ## You run (Kaggle, your compute)
-`L0 L1 L2 L3 L8 F-C F-BM25 F-R S-R S-M S-O` — `make run OWNER=p1 SPLIT=dev TIER=1 LLM=vllm` for 30 Oct (that is L0–L3).
+`L2 L5 L8 F-V F-X S-RV` (L2 = base + search tool + constraint filter) — `make run OWNER=p1 SPLIT=dev TIER=1 LLM=vllm` runs just your 30 Oct config, L2. Full list: `python -m claimcheck.assign p1`.
 
 ## Tasks in order
 0. **Every day:** `git pull && make progress REMOTE=1` and read `docs/INTEGRATION.md` (how to check teammates' work and build on top of it). Fill `team.json` (tracks, git name fragments, GitHub handles) tonight.
@@ -29,7 +29,7 @@ Your work counts **only when it is committed and pushed to GitHub by you, from y
    not fit in the budget: serve vLLM as an OpenAI-compatible server and make `harness.py` issue **concurrent** requests (thread
    pool across queries; the `LLMClient` interface does not change). Verify outputs are identical to the sequential run on 20 queries.
 5. **Tue 27 — tell P2 to freeze** after you and P3 each eyeball 10 queries, 5 personas, 3 adversarial cases.
-6. **Wed 28 — run L0–L3 on `dev`.** Then `make score`, `make table`. P3 runs L4.
+6. **Wed 28 — run your tier-1 config (L2) on `dev`**; P3 runs L0 and L3, P2 runs L1 and L4. Then, once all three have pushed, `make score`, `make table`.
 7. **Thu 29 — mid-report.** `results/summary_dev.md` is your table. Write it to `docs/MID_REPORT.md` (checked by `make progress`): setup (1 para), the 5-row ladder table with VSR and
    constraint accuracy per type, 3–5 concrete failure examples (read the raw `final_text`, do not guess), what you expect next.
    Include the honest caveats from `PLAN.md` §13. Submit Fri 30.

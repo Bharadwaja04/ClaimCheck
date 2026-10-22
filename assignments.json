@@ -1,6 +1,30 @@
 {
-  "_comment": "Who RUNS which configs on Kaggle. Balanced by estimated LLM calls per run (see PLAN.md section 9). Every config exactly once (tests/test_assign.py enforces it). Rename p1/p2/p3 to --owner names your team uses, keep the lists.",
-  "p1": ["L0", "L1", "L2", "L3", "L8", "F-C", "F-BM25", "F-R", "S-R", "S-M", "S-O"],
-  "p2": ["L5", "F-V", "F-A", "S-RV", "F-X"],
-  "p3": ["L4", "L6", "L7", "F-M", "F-O"]
+  "_comment": "Who RUNS which configs on Kaggle (building roles are separate: see TASKS/). Ladder rungs go round-robin up the ladder: L0 -> p3 (Narsing), L1 -> p2 (Charan), L2 -> p1 (Bharadwaj), L3 -> p3, ... L8 -> p1; the remaining configs are placed greedily to even out estimated LLM calls (PLAN.md section 8). Every config exactly once (tests/test_assign.py enforces it). Move one with: python -m claimcheck.assign --move F-V --to p3",
+  "p1": [
+    "L2",
+    "L5",
+    "L8",
+    "F-V",
+    "F-X",
+    "S-RV"
+  ],
+  "p2": [
+    "L1",
+    "L4",
+    "L7",
+    "F-R",
+    "F-O",
+    "S-R",
+    "F-BM25"
+  ],
+  "p3": [
+    "L0",
+    "L3",
+    "L6",
+    "F-C",
+    "F-A",
+    "F-M",
+    "S-M",
+    "S-O"
+  ]
 }

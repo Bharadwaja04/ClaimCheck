@@ -15,7 +15,7 @@ Your work counts **only when it is committed and pushed to GitHub by you, from y
 ## You own
 `review_retrieval.py` · `aspects.py` · `verify.py` · `taste.py` · `tradeoff.py` · `llm.py` · `eval/score_claims.py` ·
 `eval/judge_agreement.py` · `eval/fit_verifier_eval.py` · `eval/retrieval_eval.py` · the Kaggle run notebook.
-You run (Kaggle): `L4 L6 L7 F-M F-O` — **L4 on `dev` is a 30 Oct deliverable.**
+You run (Kaggle): `L0 L3 L6 F-C F-A F-M S-M S-O` (`python -m claimcheck.assign p3`) — **L0 (the plain base model) and L3 on `dev` are 30 Oct deliverables.**
 
 ## Tasks in order
 
@@ -36,7 +36,7 @@ You run (Kaggle): `L4 L6 L7 F-M F-O` — **L4 on `dev` is a 30 Oct deliverable.*
    - `score_claims.py`: the judge prompt. FACT vs EXPERIENCE rule must hold (marketing text must not support an experience claim).
 5. **Mon 26 — sanity-test the verifier automatically:** `python -m claimcheck.eval.fit_verifier_eval --data-dir data/processed --llm vllm`
    (needs P2's `fit_claim_eval.jsonl`). Noisy by design; use it to catch a verifier that is plainly broken (accuracy ≈ chance).
-6. **Wed 28 — run `L4` on `dev`** (`make run OWNER=p3 SPLIT=dev TIER=1 LLM=vllm`). Then read 20 failures and tell the lead what you see.
+6. **Wed 28 — run your tier-1 configs (`L0`, `L3`) on `dev`** (`make run OWNER=p3 SPLIT=dev TIER=1 LLM=vllm`). Then read 20 failures of any config (L4 is the verification one) and tell the lead what you see.
 7. **After 30 Oct —** finish aspects, taste, occasion, trade-off to final quality by **Sat 1 Nov**. Retrieval decision: when P2's retrieval labels exist,
    `python -m claimcheck.eval.retrieval_eval --k 5` (BM25 vs dense). Paste Recall@5 and MRR into `docs/RETRIEVAL_EVAL.md`, commit, and tell the lead — the lead picks the default retriever.
 8. **Code freeze Sun 8 Nov.** After that, no prompt or component changes: results must come from frozen code (the manifest records the git sha).
@@ -52,7 +52,7 @@ You run (Kaggle): `L4 L6 L7 F-M F-O` — **L4 on `dev` is a 30 Oct deliverable.*
 
 ## Done criteria
 Real-model smoke test works · seconds/call and parse-failure rate reported · `docs/PROMPT_LOG.md` with before/after dev numbers ·
-`L4` dev results committed by 29 Oct · all your configs on `test` by 12 Nov · retrieval comparison reported.
+`L0` and `L3` dev results committed by 29 Oct · all your configs on `test` by 12 Nov · retrieval comparison reported.
 
 ## Starter prompt for your agent
 > You are helping the LLM-components owner of the ClaimCheck project. Read `PLAN.md` and `TASKS/P3_llm_components.md`. You may edit only
