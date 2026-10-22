@@ -301,6 +301,38 @@ def evaluate(root: Path, milestones: list[dict], as_of: dt.date, owner: str | No
     return sorted(rows, key=lambda r: (r["owner"], r["due"], r["id"]))
 
 
+# ---------------------------------------------------------------- README status block
+def _replace_block(text: str, name: str, body: str) -> str:
+    pat = re.compile(rf"(<!-- {name}:START -->\n).*?(\n<!-- {name}:END -->)", re.S)
+    if not pat.search(text):
+        raise SystemExit(f"README.md has no <!-- {name}:START --> ... <!-- {name}:END --> block")
+    return pat.sub(lambda m: m.group(1) + body.rstrip("\n") + m.group(2), text)
+
+
+def update_readme(root: Path, rows: list[dict], team: list[dict], as_of: dt.date) -> None:
+    """Rewrite the PROGRESS and RESULTS blocks of README.md from the repository state (what is on the checked-out branch)."""
+    names = {m.get("track"): m["name"] for m in team if m.get("track")}
+    mark = {"DONE": "done", "OPEN": "open", "OVERDUE": "overdue"}
+    lines = [f"Generated {as_of} from the repository (`make progress`). Only what is merged and committed counts.", "",
+             "| Owner | Milestone | Due | Status |", "|---|---|---|---|"]
+    for r in rows:
+        who = f"{names.get(r['owner'], r['owner'])} ({r['owner'].upper()})"
+        lines.append(f"| {who} | {r['title']} | {r['due']} | {mark[r['status']]} |")
+    n = {k: sum(r["status"] == k for r in rows) for k in mark}
+    lines += ["", f"{n['DONE']} of {len(rows)} milestones done, {n['OVERDUE']} overdue."]
+    res = ["No official results yet. Tables appear here once runs on the frozen dataset are scored (`make table`)."]
+    for split, label in (("test", "Test split"), ("dev", "Dev split (development numbers, not final)")):
+        f = root / "results" / f"summary_{split}.md"
+        if f.exists() and f.read_text().strip():
+            res = [f"**{label}.** Same questions for every configuration; see `PLAN.md` section 6 for the metric definitions.", "", f.read_text().strip()]
+            break
+    readme = root / "README.md"
+    text = readme.read_text()
+    text = _replace_block(text, "PROGRESS", "\n".join(lines))
+    text = _replace_block(text, "RESULTS", "\n".join(res))
+    readme.write_text(text)
+
+
 # ---------------------------------------------------------------- report
 def render(sync, rows, authors, team, as_of) -> str:
     names = {m.get("track"): m["name"] for m in team if m.get("track")}
@@ -348,6 +380,8 @@ def main(argv=None) -> int:
     ap.add_argument("--ref", help="check this branch instead of the checked-out one, e.g. origin/p2/work (no checkout needed)")
     ap.add_argument("--branches", action="store_true",
                     help="for each person look at origin/<track>/work too: merged to main vs only on their branch vs not done")
+    ap.add_argument("--update-readme", action="store_true",
+                    help="rewrite the PROGRESS and RESULTS blocks in README.md from the repo state (commit the change yourself)")
     ap.add_argument("--authors-only", action="store_true", help="skip milestones (used in CI)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
@@ -367,6 +401,9 @@ def main(argv=None) -> int:
             rows = [{**r, "where": a.ref} for r in evaluate(wt, ms, as_of, a.owner)]
     else:
         rows = evaluate(root, ms, as_of, a.owner)
+    if a.update_readme:
+        update_readme(root, evaluate(root, ms, as_of), team, as_of)
+        print("README.md updated (PROGRESS and RESULTS blocks). Review the diff, then commit it yourself.")
     authors = analyze_commits(root, team, all_refs=a.branches or bool(a.ref))
     if a.json:
         authors2 = {**authors, "by_member": {k: {**v, "files": sorted(v["files"])} for k, v in authors["by_member"].items()}}

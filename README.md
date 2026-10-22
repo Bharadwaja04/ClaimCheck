@@ -1,51 +1,90 @@
-# ClaimCheck — read this first (2 minutes)
+# ClaimCheck
 
-## What are we making?
-A shopping helper. You tell it what you want ("a red cotton hoodie under $40") and it suggests products.
-Most AI helpers get this wrong: they go over budget, and they say things like "runs true to size" with no proof.
-Ours checks the budget with plain code, only repeats what real customer reviews back up, and says "I'm not sure"
-or asks a question when it doesn't know.
+**Shopping recommendations that keep your constraints and only say what the reviews support.**
 
-## What are we proving?
-Not just "it works". We build it in small pieces and measure what each piece really adds. We make 21 versions of the
-helper, from "plain AI, nothing added" up to "everything added", and test all of them on the same questions.
-At the end we can say: this piece helped by this much, that one didn't help.
+AI shopping assistants recommend products and state facts about them ("runs true to size", "soft cotton") that nobody checked,
+and they quietly break the shopper's hard constraints (budget, brand, colour, category). ClaimCheck wraps an open 7B model
+(`Qwen2.5-7B-Instruct`, no fine-tuning) in a pipeline that enforces constraints in plain code, retrieves customer reviews as
+evidence, verifies every claim before it is said, and abstains or asks a question when the evidence is thin.
 
-## Three jobs
-| Job | In one line |
+Course project (LMA Group Project 2026), team *Prompt Engineers*. We do not claim one clever model. We claim, with statistics,
+**which additions help, by how much, and where each one breaks**, using one shared pipeline and 21 configurations on one fixed test set.
+
+## How it works
+
+```
+ user turns ─► [O] ask one question if style/occasion is vague ─► [M] update taste profile
+   [T] LLM writes a search call ─► catalog search (BM25 top-20) ─► [C] hard constraints filter the pool (pure Python)
+   [M] taste rerank ─► LLM picks one listing, seeing [R] retrieved review excerpts and [A] aspect summary
+   [V] extract claims ─► find evidence ─► verify each ─► answer built only from supported claims
+   [X] trade-off note ─► policy (code, not LLM) ─► recommend | abstain | clarify
+```
+
+Each letter is a switch. A configuration is just a set of switches over the same code, so the 21 configurations are
+comparable by construction. Full table of switches: [`PLAN.md`](PLAN.md) section 3.
+
+## What we evaluate
+
+| Question | Configurations |
 |---|---|
-| **Job 1: Lead** | Keeps the main code together, runs the tests, merges everyone's work, makes the final tables |
-| **Job 2: Data** | Gets the shopping data, builds the questions we test on, and checks answers by hand |
-| **Job 3: AI parts** | Makes the AI pieces (review search, fact check, ...) work with the real model and improves them |
+| What does each component add, in order? | Ladder `L0` (plain LLM) to `L8` (everything on) |
+| What breaks if one component is removed? | Leave-one-out `F-C F-R F-V F-A F-M F-O F-X` |
+| What does a component do alone? | Solo `S-R S-RV S-M S-O` |
+| What is dense retrieval worth? | `F-BM25` |
 
-Bharadwaj is Job 1. Charan and Narsing take Jobs 2 and 3: Bharadwaj tells you which. Your full instructions are in the `TASKS` folder.
+- **Data:** Amazon Reviews 2023, `Amazon_Fashion` (listings and reviews). ModCloth and RentTheRunway fit labels are used only to sanity-check the fit-claim verifier.
+- **Test set:** about 270 questions in six kinds (easy and hard constraint queries, unsatisfiable, vague, taste personas, adversarial), split dev 25% / test 64% / sealed 10%. The sealed split is opened once, after code freeze.
+- **Primary metric:** Verified Success Rate, success only if the system finished, took the right action, met every constraint, and made no unsupported claim. Also reported per constraint type: unsupported-claim rate, action correctness, taste accuracy, adversarial robustness, retrieval Recall@5 and MRR, and judge-versus-human agreement.
+- **Statistics:** paired McNemar test with Holm correction over about 30 comparisons; seven hypotheses written down before any result (`PLAN.md` section 7).
+- **Benchmarks:** our metric definitions follow ShoppingBench (ASR, constraint scores), Shopping Companion Bench (accuracy, success rate, judge reliability) and EComAgentBench (rubric accuracy incl. review-grounded opinions, finish rate). Same kinds of metrics, same definitions; **our numbers are not comparable to theirs** (different catalog, tasks and model). The comparison that matters is between our own configurations. Details: `PLAN.md` sections 5 and 6.
 
-## Dates
-- **Fri 23 Oct**: everyone's setup works
-- **Tue 27 Oct**: the data is locked (nobody changes it after this)
-- **Fri 30 Oct**: first hand-in. The system works and we have first numbers
-- **Sun 8 Nov**: the code is locked
-- **Thu 19 Nov**: final hand-in
+## Results
 
-## How we work together
-- **You have your own branch** (your own copy of the project): `p1/work`, `p2/work` or `p3/work`. Work and push there. Nobody else's changes get mixed in.
-- **Push every day.** If it isn't pushed to GitHub, it doesn't exist for the team.
-- **When a piece is finished, open a pull request** (a request to add your work to the main copy). Bharadwaj checks it and adds it.
-- **You commit and push yourself, from your own account.** Your AI helper can write code, but you read it, run the tests, then commit.
-- **Every evening add 3 lines to `STATUS.md`**: what you did, what is stuck, what is next.
-- **Something breaks or you are stuck?** Say so in the chat within an hour. Changing the plan is fine; surprises at the end are not.
+<!-- RESULTS:START -->
+No official results yet. Tables appear here once runs on the frozen dataset are scored (`make table`).
+<!-- RESULTS:END -->
 
-## Your first 30 minutes
-1. `git clone <the repo link>` and `cd claimcheck`
-2. Switch to your branch: `git checkout p2/work` (use your own)
-3. Tell git who you are: `git config user.name "Your Name"` and `git config user.email "the email on your GitHub account"`
-4. Set up and test: `python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`, then `make test` and `make demo`. (The demo uses a tiny made-up example, so its numbers mean nothing yet.)
-5. If both pass, setup is done. Tell the chat, open your file in `TASKS`, and start task 1.
+## Progress
 
-## What "done" means
-Pushed to GitHub, and the check agrees. Bharadwaj runs a check (`make progress`) that looks at what is really in the repo against the dates above.
+<!-- PROGRESS:START -->
+Status is generated from the repository: `make progress`, then `python -m claimcheck.progress --update-readme`.
+<!-- PROGRESS:END -->
 
-## Where to read more
-`TASKS/` is your job. `PLAN.md` is the full plan (long, use it as a reference, not a story). `docs/TECHNICAL.md` is the technical readme.
+Deadlines: mid-submission Fri 30 Oct 2026 (working system plus first numbers), final Thu 19 Nov 2026.
 
-Data on Kaggle: *(Job 2 adds the link here once the data is locked)*
+## Run it
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+make test      # 63 tests, offline
+make demo      # whole pipeline on a tiny made-up catalog with a mock LLM (numbers are meaningless)
+make configs   # list the 21 configurations
+```
+Real runs (Qwen2.5-7B on a Kaggle GPU) follow the recipe in `PLAN.md` section 11. Runs are resumable and write one file per owner per
+configuration under `results/`; each carries a manifest with the git commit, model and dataset hash.
+
+Dataset (Kaggle): *to be added when the data is frozen.*
+
+## Repository map
+
+| Path | What is there |
+|---|---|
+| `PLAN.md` | The full plan: data, metrics, 21-configuration grid, timeline, risks, rules |
+| `TASKS/` | One brief per track (lead, data and labels, AI components) |
+| `src/claimcheck/` | Pipeline and components; `eval/` has harness, metrics, statistics, scoring |
+| `data_scripts/` | Dataset construction, steps 01 to 07, ending in a frozen, hashed dataset |
+| `tests/` | Fixtures and tests, all offline |
+| `results/`, `labels/` | Run outputs; human label sheets |
+| `docs/` | Decision log, schema notes, prompt log, integration and launch notes |
+
+## Limitations (stated up front)
+
+Query text is templated, so the constraint parser's recall is by construction. Size constraints are not supported by the data; fit is
+checked only as a review-grounded claim. The judge is the same 7B model family as the system, so its reliability is measured against
+human labels, not assumed. Persona archetypes are rule-based. Prices are a 2023 snapshot. See `PLAN.md` section 13.
+
+## Team
+
+Bharadwaj, Charan, Narsing.
+
+Data: Amazon Reviews 2023 (McAuley Lab, UCSD); ModCloth and RentTheRunway fit data (via Kaggle).

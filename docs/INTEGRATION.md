@@ -13,6 +13,8 @@ Read the three sections of the report:
 
 `make progress REMOTE=1 REF=origin/p2/work` reads one branch without switching to it; `make progress EXTRA="--owner p2 --as-of 2026-10-29"` narrows it to one person or a date. The same tool runs in CI with `--strict`.
 
+Once a week (and before the mid-submission): `make readme-status` rewrites the Progress and Results blocks of `README.md` from the repo; review the diff and commit it yourself.
+
 ## 2. "They say it is done" — the three checks
 1. **Is it on GitHub?** The milestone row is DONE only if the evidence is in the checked-out `main`. If it is not: ask for the branch or PR link (`git branch -r`, `git log origin/<branch> --oneline`). Unpushed or unmerged = not done.
 2. **Is the evidence real?** Results count only when complete on the frozen dataset (the manifest records the dataset hash; runs made with `--allow-unfrozen` are excluded). Open the brief's sanity checks (`TASKS/`) and do them yourself for one item: e.g. P2's 20 random listings, P3's 20 raw failures.
