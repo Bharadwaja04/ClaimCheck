@@ -29,6 +29,10 @@ demo:
 progress:
 	$(PY) -m claimcheck.progress $(if $(REMOTE),--remote,) $(if $(BRANCHES),--branches,) $(if $(REF),--ref $(REF),) $(EXTRA)
 
+# refresh the Progress and Results blocks of README.md from the repo (then review and commit the change yourself)
+readme-status:
+	$(PY) -m claimcheck.progress --update-readme --authors-only
+
 configs:
 	$(PY) -c "from claimcheck import config as c; [print(d) for d in c.describe()]"
 

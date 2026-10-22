@@ -10,7 +10,7 @@ Then your brief in [`TASKS/`](TASKS/). Workflow and merge rules: [`CONTRIBUTING.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-make test     # 62 tests
+make test     # 63 tests
 make demo     # all pipeline stages + harness + scoring + results table on a tiny hand-made catalog (mock LLM)
 make configs  # the 21 ablation configurations
 ```

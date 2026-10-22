@@ -5,9 +5,9 @@
 
 ## 2. Launch message (one per person, fill the <>)
 > The repo is ready: <link>. You are on **<p2/p3>**: <Data / AI parts>. Your branch is **<p2/work>**: work and push there every day.
-> 1. Read `README.md` (2 minutes).
+> 1. Read `docs/TEAMMATE_README.md` (2 minutes; I also sent it to you separately). The repo's own `README.md` is the project description.
 > 2. Follow "Your first 30 minutes" in it: clone, switch to your branch, set your git name and email, run `make test` and `make demo`.
-> 3. Open your file in `TASKS/` and start task 1. Reply here when setup works.
+> 3. Open your file in `TASKS/`. Give your AI assistant the repo and the files named in `docs/PROMPTS.md`, paste **Prompt A**, read its answer, and tell me anything it says is unclear. Then start task 1. Reply here when setup works.
 > Rules: you commit and push yourself from your own account (your AI helper can write code, you read it and run the tests first). Push daily. Add 3 lines to `STATUS.md` every evening. If something breaks, tell me within an hour.
 > First deadline: Fri 23 Oct, midnight (setup works and your first job is done). Hand-in is Fri 30 Oct.
 

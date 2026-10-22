@@ -277,7 +277,7 @@ src/claimcheck/        schemas config pipeline constraints candidates policy    
 data_scripts/          01_inspect_schema … 07_freeze                                               (P2)
 data/raw/              downloads (git-ignored)      data/processed/   frozen artefacts (see CONTRIBUTING)
 labels/                human label sheets (csv)     results/<split>/<config>/<owner>.jsonl + .manifest.json
-tests/                 62 tests, fixtures, synthetic raw data — everything offline
+tests/                 63 tests, fixtures, synthetic raw data — everything offline
 ```
 
 **Results merge safely because:** each run writes `results/<split>/<config>/<owner>.jsonl` (one file per owner per

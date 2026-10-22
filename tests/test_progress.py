@@ -182,3 +182,23 @@ def test_set_team_swaps_tracks_in_team_json_and_codeowners_together(tmp_path):
     run("--p1", "lead1")                                                                          # re-running with the same handle is fine
     r = subprocess.run([sys.executable, "scripts/set_team.py", "--p2", "narsing64", "--p3", "narsing64"], cwd=work, capture_output=True, text=True)
     assert r.returncode != 0                                                                      # one person cannot hold two tracks
+
+
+def test_update_readme_rewrites_only_the_marked_blocks(tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text("# X\nkeep me\n<!-- RESULTS:START -->\nold\n<!-- RESULTS:END -->\nmiddle\n<!-- PROGRESS:START -->\nold\n<!-- PROGRESS:END -->\nend\n")
+    ms = [{"id": "a", "owner": "p2", "title": "notes", "due": "2026-10-23", "check": {"type": "file", "path": "N.md", "min_bytes": 3}}]
+    (tmp_path / "milestones.json").write_text(json.dumps({"milestones": ms}))
+    (tmp_path / "team.json").write_text(json.dumps({"members": [{"name": "Charan", "track": "p2", "match": ["c"]}]}))
+    assert progress.main(["--root", str(tmp_path), "--update-readme", "--authors-only", "--as-of", "2026-10-25"]) == 0
+    t = readme.read_text()
+    assert "keep me" in t and "middle" in t and t.endswith("end\n") and "old" not in t
+    assert "| Charan (P2) | notes | 2026-10-23 | open |" in t or "overdue" in t
+    (tmp_path / "N.md").write_text("done!")
+    (tmp_path / "results").mkdir()
+    (tmp_path / "results/summary_dev.md").write_text("| cfg | vsr |\n|---|---|\n| L0 | 0.1 |")
+    progress.main(["--root", str(tmp_path), "--update-readme", "--authors-only", "--as-of", "2026-10-25"])
+    t = readme.read_text()
+    assert "| Charan (P2) | notes | 2026-10-23 | done |" in t and "| L0 | 0.1 |" in t and "not final" in t
+    progress.main(["--root", str(tmp_path), "--update-readme", "--authors-only", "--as-of", "2026-10-25"])  # idempotent
+    assert readme.read_text() == t
