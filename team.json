@@ -1,0 +1,34 @@
+{
+  "_comment": "Maintained with scripts/set_team.py (keeps CODEOWNERS in step). match = lowercase fragments of the git author NAME or EMAIL as shown by `git log` (no emails are stored here). github = handle; kaggle = Kaggle username (P2 shares the dataset from theirs).",
+  "members": [
+    {
+      "name": "Bharadwaj",
+      "track": "p1",
+      "match": [
+        "bharadwaj"
+      ],
+      "github": "Bharadwaja04",
+      "kaggle": ""
+    },
+    {
+      "name": "Charan",
+      "track": "p2",
+      "match": [
+        "charan",
+        "charanteja2232"
+      ],
+      "github": "CharanTeja2232",
+      "kaggle": "maramcharanteja"
+    },
+    {
+      "name": "Narsing",
+      "track": "p3",
+      "match": [
+        "narsing",
+        "narsing64"
+      ],
+      "github": "narsing64",
+      "kaggle": "narsingmadaka"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+data/raw/*
+!data/raw/.gitkeep
+# processed data: only the small FROZEN artefacts are committed (see CONTRIBUTING.md); big files go to Kaggle datasets
+data/processed/listings.jsonl
+data/processed/reviews.jsonl
+.ipynb_checkpoints/
+*.egg-info/

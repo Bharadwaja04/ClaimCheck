@@ -1,0 +1,2 @@
+# Enough to run the whole pipeline + tests offline with the mock LLM. No GPU, no network.
+pytest>=7

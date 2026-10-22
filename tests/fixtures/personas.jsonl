@@ -1,0 +1,1 @@
+{"dislikes_ids": ["B002", "B010"], "history": [{"listing_id": "B002", "verdict": "rejected"}, {"listing_id": "B009", "verdict": "liked"}], "likes_ids": ["B009", "B001", "B003"], "persona_id": "p01", "style_description": "minimal, dark colours, avoids logos and prints", "turns": ["I need a new top for work", "I like minimal dark colours, nothing with logos or prints"]}

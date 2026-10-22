@@ -1,0 +1,15 @@
+# Runs on every push and pull request. NOT yet exercised on GitHub: if it fails for an environment reason, fix the workflow, not the checks.
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -r requirements.txt
+      - run: make test
+      - name: commits must come from people, not AI or bot identities
+        run: PYTHONPATH=src python -m claimcheck.progress --authors-only --strict

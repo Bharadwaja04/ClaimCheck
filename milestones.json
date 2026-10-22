@@ -1,0 +1,27 @@
+{
+  "_comment": "Deliverables that must be IN THE REPO by their due date. `python -m claimcheck.progress` checks them automatically. Dates are 2026. Changing a milestone is a plan change: log it in docs/DECISIONS.md (PLAN.md section 15).",
+  "milestones": [
+    {"id": "p1-ci", "owner": "p1", "title": "CI workflow on main (runs make test)", "due": "2026-10-23", "check": {"type": "file", "path": ".github/workflows/ci.yml", "min_bytes": 50}},
+    {"id": "p1-dev-ladder", "owner": "p1", "title": "L0-L3 complete on dev, frozen data", "due": "2026-10-29", "check": {"type": "results", "split": "dev", "configs": ["L0", "L1", "L2", "L3"]}},
+    {"id": "p1-mid-report", "owner": "p1", "title": "Mid-report written (docs/MID_REPORT.md)", "due": "2026-10-30", "check": {"type": "file", "path": "docs/MID_REPORT.md", "min_bytes": 1500}},
+    {"id": "p1-test-runs", "owner": "p1", "title": "Own configs complete on test", "due": "2026-11-12", "check": {"type": "results", "split": "test", "configs_of": "p1"}},
+    {"id": "p1-final-table", "owner": "p1", "title": "Final comparison table with Holm-adjusted p", "due": "2026-11-16", "check": {"type": "file", "path": "results/summary_test_compare.csv", "min_bytes": 100}},
+    {"id": "p1-sealed", "owner": "p1", "title": "Sealed split run once for L0 L4 L8", "due": "2026-11-18", "check": {"type": "results", "split": "sealed", "configs": ["L0", "L4", "L8"]}},
+
+    {"id": "p2-schema", "owner": "p2", "title": "Real schemas inspected (docs/SCHEMA_NOTES.md)", "due": "2026-10-23", "check": {"type": "file", "path": "docs/SCHEMA_NOTES.md", "min_bytes": 400}},
+    {"id": "p2-handcheck", "owner": "p2", "title": "Hand-check of adversarial cases and personas (docs/HANDCHECK.md)", "due": "2026-10-26", "check": {"type": "file", "path": "docs/HANDCHECK.md", "min_bytes": 400}},
+    {"id": "p2-freeze", "owner": "p2", "title": "Data frozen and FROZEN.json committed (all three splits present)", "due": "2026-10-27", "check": {"type": "frozen"}},
+    {"id": "p2-claims-60", "owner": "p2", "title": "60 of 150 claim labels filled", "due": "2026-10-29", "check": {"type": "rows", "path": "labels/claim_labels.csv", "column": "human_label", "allowed": ["supported", "unsupported", "contradicted"], "min_rows": 60}},
+    {"id": "p2-claims-150", "owner": "p2", "title": "All 150 claim labels filled", "due": "2026-11-05", "check": {"type": "rows", "path": "labels/claim_labels.csv", "column": "human_label", "allowed": ["supported", "unsupported", "contradicted"], "min_rows": 150}},
+    {"id": "p2-retrieval-labels", "owner": "p2", "title": "100+ retrieval labels collected", "due": "2026-11-05", "check": {"type": "rows", "path": "data/processed/retrieval_labels.jsonl", "min_rows": 100}},
+    {"id": "p2-test-runs", "owner": "p2", "title": "Own configs complete on test", "due": "2026-11-12", "check": {"type": "results", "split": "test", "configs_of": "p2"}},
+    {"id": "p2-judge", "owner": "p2", "title": "Judge agreement reported (docs/JUDGE_AGREEMENT.md)", "due": "2026-11-12", "check": {"type": "file", "path": "docs/JUDGE_AGREEMENT.md", "min_bytes": 150}},
+
+    {"id": "p3-env", "owner": "p3", "title": "Real model runs; environment pinned (results/ENV.txt mentions vllm)", "due": "2026-10-23", "check": {"type": "file", "path": "results/ENV.txt", "min_bytes": 200, "contains": "vllm"}},
+    {"id": "p3-speed", "owner": "p3", "title": "Seconds per call and JSON failure rate reported (docs/SPEED.md)", "due": "2026-10-25", "check": {"type": "file", "path": "docs/SPEED.md", "min_bytes": 150}},
+    {"id": "p3-prompt-log", "owner": "p3", "title": "Prompt log started (docs/PROMPT_LOG.md)", "due": "2026-10-27", "check": {"type": "file", "path": "docs/PROMPT_LOG.md", "min_bytes": 300}},
+    {"id": "p3-dev-L4", "owner": "p3", "title": "L4 complete on dev, frozen data", "due": "2026-10-29", "check": {"type": "results", "split": "dev", "configs": ["L4"]}},
+    {"id": "p3-retrieval", "owner": "p3", "title": "BM25 vs dense Recall@5 and MRR reported (docs/RETRIEVAL_EVAL.md)", "due": "2026-11-02", "check": {"type": "file", "path": "docs/RETRIEVAL_EVAL.md", "min_bytes": 150}},
+    {"id": "p3-test-runs", "owner": "p3", "title": "Own configs complete on test", "due": "2026-11-12", "check": {"type": "results", "split": "test", "configs_of": "p3"}}
+  ]
+}

@@ -1,0 +1,38 @@
+# Maintained by scripts/set_team.py (also updates team.json). @p1 stays a placeholder until the lead's handle is set.
+# Needs branch protection "Require review from Code Owners".
+# Shared contracts: ALL three must approve (list all owners on the line).
+src/claimcheck/schemas.py              @Bharadwaja04 @CharanTeja2232 @narsing64
+src/claimcheck/config.py               @Bharadwaja04 @CharanTeja2232 @narsing64
+PLAN.md                                @Bharadwaja04 @CharanTeja2232 @narsing64
+assignments.json                       @Bharadwaja04
+
+# P1: integrator, pipeline, evaluation core
+src/claimcheck/pipeline.py             @Bharadwaja04
+src/claimcheck/constraints.py          @Bharadwaja04
+src/claimcheck/candidates.py           @Bharadwaja04
+src/claimcheck/policy.py               @Bharadwaja04
+src/claimcheck/eval/harness.py         @Bharadwaja04
+src/claimcheck/eval/metrics.py         @Bharadwaja04
+src/claimcheck/eval/stats.py           @Bharadwaja04
+src/claimcheck/eval/aggregate.py       @Bharadwaja04
+src/claimcheck/data_io.py              @Bharadwaja04
+Makefile                               @Bharadwaja04
+
+# P2: data and labels
+data_scripts/                          @CharanTeja2232
+src/claimcheck/eval/make_label_sheet.py @CharanTeja2232
+src/claimcheck/eval/retrieval_sheet.py @CharanTeja2232
+labels/                                @CharanTeja2232
+data/processed/                        @CharanTeja2232
+
+# P3: LLM components
+src/claimcheck/review_retrieval.py     @narsing64
+src/claimcheck/aspects.py              @narsing64
+src/claimcheck/verify.py               @narsing64
+src/claimcheck/taste.py                @narsing64
+src/claimcheck/tradeoff.py             @narsing64
+src/claimcheck/llm.py                  @narsing64
+src/claimcheck/eval/score_claims.py    @narsing64
+src/claimcheck/eval/judge_agreement.py @narsing64
+src/claimcheck/eval/fit_verifier_eval.py @narsing64
+src/claimcheck/eval/retrieval_eval.py  @narsing64

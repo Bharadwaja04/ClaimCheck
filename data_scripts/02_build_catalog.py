@@ -1,0 +1,102 @@
+"""STEP 2: Amazon Reviews 2023 (Amazon_Fashion) -> data/processed/listings.jsonl + reviews.jsonl.
+
+    python data_scripts/02_build_catalog.py \
+        --meta data/raw/meta_Amazon_Fashion.jsonl.gz --reviews data/raw/Amazon_Fashion.jsonl.gz \
+        --out data/processed --max-listings 4000 --min-reviews 10 --max-reviews 100 --seed 0
+
+Download (verify the URLs/names in a browser first - this workspace could not reach these hosts):
+  https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_Amazon_Fashion.jsonl.gz
+  https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Amazon_Fashion.jsonl.gz
+  (or Hugging Face: McAuley-Lab/Amazon-Reviews-2023, configs raw_meta_Amazon_Fashion / raw_review_Amazon_Fashion)
+
+Passes (streaming, memory-safe):
+  1. meta:    keep clothing listings with a title, a parseable price, and a detectable canonical category
+  2. reviews: count reviews per parent_asin for those listings
+  3. select:  listings with >= min-reviews; seeded random sample of max-listings; then collect their reviews
+Keys: Listing.listing_id = parent_asin (reviews join on parent_asin, NOT asin: asin is a colour/size variant).
+"""
+import argparse
+import random
+import re
+from collections import Counter
+from pathlib import Path
+
+from common import first_present, iter_records
+from claimcheck.data_io import write_jsonl
+from claimcheck.schemas import Listing, ReviewPassage
+from claimcheck.textutil import COLOR_VOCAB, MATERIAL_VOCAB, detect_categories, find_vocab, parse_price
+
+
+def build_listing(m: dict):
+    pid = m.get("parent_asin")
+    title = (m.get("title") or "").strip()
+    price = parse_price(m.get("price"))
+    if not pid or not title or price is None:
+        return None
+    cats = detect_categories(title)
+    if not cats:
+        return None                                     # not a clothing type we model
+    features = [str(x) for x in (m.get("features") or [])]
+    desc = " ".join(str(x) for x in (m.get("description") or []))
+    details = m.get("details") if isinstance(m.get("details"), dict) else {}
+    brand = (m.get("store") or first_present(details, ["Brand", "Manufacturer"], "") or "").strip()
+    blob = " ".join([title] + features[:6])
+    return Listing(listing_id=pid, title=title, brand=brand.lower(), price=price,
+                   colors=find_vocab(blob, COLOR_VOCAB), materials=find_vocab(blob, MATERIAL_VOCAB),
+                   category=cats[0], features=features[:8], description=desc[:1000],
+                   avg_rating=m.get("average_rating"), rating_number=m.get("rating_number"))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--meta", required=True)
+    ap.add_argument("--reviews", required=True)
+    ap.add_argument("--out", default="data/processed")
+    ap.add_argument("--max-listings", type=int, default=4000)
+    ap.add_argument("--min-reviews", type=int, default=10)
+    ap.add_argument("--max-reviews", type=int, default=100)
+    ap.add_argument("--min-review-chars", type=int, default=30)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=0, help="read only first N rows per file (debug)")
+    a = ap.parse_args()
+
+    cand = {}
+    for m in iter_records(a.meta, a.limit or None):
+        l = build_listing(m)
+        if l:
+            cand[l.listing_id] = l
+    print(f"pass 1: {len(cand)} clothing listings with title+price+category")
+
+    counts = Counter()
+    for r in iter_records(a.reviews, a.limit or None):
+        pid = r.get("parent_asin")
+        if pid in cand and len((r.get("text") or "")) >= a.min_review_chars:
+            counts[pid] += 1
+    eligible = sorted(p for p, c in counts.items() if c >= a.min_reviews)
+    print(f"pass 2: {len(eligible)} listings with >= {a.min_reviews} usable reviews")
+    random.Random(a.seed).shuffle(eligible)
+    keep = set(eligible[: a.max_listings])
+
+    reviews = {}
+    for r in iter_records(a.reviews, a.limit or None):
+        pid = r.get("parent_asin")
+        txt = (r.get("text") or "").strip()
+        if pid in keep and len(txt) >= a.min_review_chars:
+            reviews.setdefault(pid, []).append(ReviewPassage(
+                review_id=f"{pid}-{len(reviews.get(pid, []))}", listing_id=pid, text=txt,
+                rating=r.get("rating"), helpful_vote=int(r.get("helpful_vote") or 0),
+                verified_purchase=bool(r.get("verified_purchase"))))
+    rows = []
+    for pid in sorted(keep):
+        rs = sorted(reviews.get(pid, []), key=lambda x: -x.helpful_vote)[: a.max_reviews]
+        rows += [x.to_dict() for x in rs]
+    out = Path(a.out)
+    nl = write_jsonl(out / "listings.jsonl", [cand[p].to_dict() for p in sorted(keep)])
+    nr = write_jsonl(out / "reviews.jsonl", rows)
+    cat_mix = Counter(cand[p].category for p in keep)
+    print(f"wrote {nl} listings, {nr} reviews -> {out}\ncategory mix: {dict(cat_mix)}")
+    print("NEXT: check price/colour/category coverage in the mix above, then run 03/04/05/06, then 07 (freeze).")
+
+
+if __name__ == "__main__":
+    main()

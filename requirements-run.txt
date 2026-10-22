@@ -1,0 +1,9 @@
+# Real runs on Kaggle (T4). Install in the notebook; pin whatever versions the notebook resolves and COMMIT them
+# in results/ENV.txt (pip freeze) so all three people run identical versions.
+vllm
+transformers
+bitsandbytes
+accelerate
+sentence-transformers
+numpy
+pandas
