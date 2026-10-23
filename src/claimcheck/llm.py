@@ -117,19 +117,29 @@ def _after(prompt: str, marker: str, stop: str | None = None) -> str:
 
 
 class VLLMClient(LLMClient):
+    """T4 notes: no bfloat16 on Turing, so dtype is fp16; AWQ needs compute capability >= 7.5 (T4 is exactly 7.5).
+    Env overrides (make_llm is called without kwargs by the harness): CLAIMCHECK_TP=2 shards over both Kaggle T4s,
+    CLAIMCHECK_MAX_MODEL_LEN lowers the context if the KV cache does not fit, CLAIMCHECK_EAGER=1 skips CUDA graphs."""
     name = "vllm"
 
-    def __init__(self, model: str = "Qwen/Qwen2.5-7B-Instruct-AWQ", max_model_len: int = 8192):
+    def __init__(self, model: str = "Qwen/Qwen2.5-7B-Instruct-AWQ", max_model_len: int = 8192,
+                 tensor_parallel_size: int | None = None, enforce_eager: bool | None = None):
         super().__init__()
+        import os
         from vllm import LLM  # lazy import: only on the GPU box
+        tp = tensor_parallel_size or int(os.environ.get("CLAIMCHECK_TP", "1"))
+        max_model_len = int(os.environ.get("CLAIMCHECK_MAX_MODEL_LEN", max_model_len))
+        if enforce_eager is None:
+            enforce_eager = os.environ.get("CLAIMCHECK_EAGER", "0") == "1"
         self.llm = LLM(model=model, quantization="awq", max_model_len=max_model_len, dtype="half",
-                       gpu_memory_utilization=0.90)
+                       gpu_memory_utilization=0.90, tensor_parallel_size=tp, enforce_eager=enforce_eager, seed=0)
         self.model = model
 
     def _generate(self, prompt: str, max_tokens: int, temperature: float) -> str:
         from vllm import SamplingParams
         msgs = [{"role": "user", "content": prompt}]
-        out = self.llm.chat(msgs, SamplingParams(temperature=temperature, max_tokens=max_tokens, seed=0))
+        params = SamplingParams(temperature=temperature, max_tokens=max_tokens, seed=0)
+        out = self.llm.chat(msgs, sampling_params=params, use_tqdm=False)
         return out[0].outputs[0].text
 
 
@@ -150,11 +160,18 @@ class TransformersClient(LLMClient):
         self.model_id = model
 
     def _generate(self, prompt: str, max_tokens: int, temperature: float) -> str:
+        import torch
         msgs = [{"role": "user", "content": prompt}]
-        ids = self.tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt").to(self.model.device)
-        gen = self.model.generate(ids, max_new_tokens=max_tokens, do_sample=temperature > 0,
-                                  temperature=temperature or None)
-        return self.tok.decode(gen[0][ids.shape[1]:], skip_special_tokens=True)
+        # render to text first: apply_chat_template's return type (tensor vs dict) differs across transformers versions
+        text = self.tok.apply_chat_template(msgs, add_generation_prompt=True, tokenize=False)
+        enc = self.tok(text, return_tensors="pt").to(self.model.device)
+        sample = temperature > 0
+        # greedy decoding must not inherit Qwen's generation_config sampling defaults (temperature 0.7, top_p 0.8)
+        extra = {"temperature": temperature} if sample else {"temperature": None, "top_p": None, "top_k": None}
+        with torch.inference_mode():
+            gen = self.model.generate(**enc, max_new_tokens=max_tokens, do_sample=sample,
+                                      pad_token_id=self.tok.eos_token_id, **extra)
+        return self.tok.decode(gen[0][enc["input_ids"].shape[1]:], skip_special_tokens=True)
 
 
 def make_llm(kind: str, **kw) -> LLMClient:
@@ -167,8 +184,41 @@ def make_llm(kind: str, **kw) -> LLMClient:
     raise ValueError(f"unknown llm backend {kind}")
 
 
+SMOKE_PROMPTS = [
+    '[[TASK:clarify_check]]\nMESSAGE: hi\nReply JSON {"vague":bool,"question":str}',
+    '[[TASK:clarify_check]]\nMESSAGE: black cotton t-shirt under $20, not Hanes\nReply JSON {"vague":bool,"question":str}',
+]
+
+
+def smoke(kind: str) -> int:
+    """Load the backend, send the smoke prompts, print raw and parsed replies with load/call time. Exit 1 if any
+    reply is not valid JSON (raw output is shown on purpose, so a failed parse can be read)."""
+    import platform
+    import time
+    t0 = time.time()
+    c = make_llm(kind)
+    print(f"backend={kind} python={platform.python_version()} load_s={time.time() - t0:.1f}")
+    try:
+        import torch
+        if torch.cuda.is_available():
+            print("gpu=" + ", ".join(torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())))
+    except ImportError:
+        pass
+    ok = True
+    for p in SMOKE_PROMPTS:
+        t1 = time.time()
+        raw = c.generate(p)
+        dt = time.time() - t1
+        parsed = extract_json(raw)
+        ok &= parsed is not None
+        print(f"--- {dt:.2f}s  json_ok={parsed is not None}\nraw: {raw!r}\nparsed: {parsed}")
+    print("SMOKE OK" if ok else "SMOKE FAILED: reply was not valid JSON")
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":  # python -m claimcheck.llm --smoke vllm
     import sys
-    kind = sys.argv[2] if len(sys.argv) > 2 else "mock"
-    c = make_llm(kind)
-    print(c.generate('[[TASK:clarify_check]]\nMESSAGE: hi\nReply JSON {"vague":bool,"question":str}'))
+    args = sys.argv[1:]
+    if args[:1] != ["--smoke"]:
+        sys.exit("usage: python -m claimcheck.llm --smoke [mock|vllm|transformers]")
+    sys.exit(smoke(args[1] if len(args) > 1 else "mock"))
