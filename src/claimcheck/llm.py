@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import re
+import sys
+import time
 from abc import ABC, abstractmethod
 
 MODEL_ID = "Qwen/Qwen2.5-7B-Instruct"          # base weights; AWQ variant: Qwen/Qwen2.5-7B-Instruct-AWQ
@@ -48,20 +50,28 @@ class LLMClient(ABC):
 
     def __init__(self):
         self.calls = 0
+        self.call_log = []   # one dict per generate(): task, seconds, prompt/output chars (read by --speed)
+        self.json_log = []   # one dict per generate_json(): task, first_ok, final_ok
 
     @abstractmethod
     def _generate(self, prompt: str, max_tokens: int, temperature: float) -> str: ...
 
     def generate(self, prompt: str, max_tokens: int = 512, temperature: float = 0.0) -> str:
         self.calls += 1
-        return self._generate(prompt, max_tokens, temperature)
+        t0 = time.perf_counter()
+        out = self._generate(prompt, max_tokens, temperature)
+        self.call_log.append({"task": task_of(prompt), "s": time.perf_counter() - t0,
+                              "prompt_chars": len(prompt), "out_chars": len(out or "")})
+        return out
 
     def generate_json(self, prompt: str, max_tokens: int = 512, retries: int = 1):
         """Returns parsed JSON or None. Retries once (same prompt, temperature 0 => usually identical, so the retry
         appends a reminder)."""
         out = extract_json(self.generate(prompt, max_tokens))
+        first_ok = out is not None
         if out is None and retries > 0:
             out = extract_json(self.generate(prompt + "\n\nReply with ONLY valid JSON.", max_tokens))
+        self.json_log.append({"task": task_of(prompt), "first_ok": first_ok, "final_ok": out is not None})
         return out
 
 
@@ -194,7 +204,6 @@ def smoke(kind: str) -> int:
     """Load the backend, send the smoke prompts, print raw and parsed replies with load/call time. Exit 1 if any
     reply is not valid JSON (raw output is shown on purpose, so a failed parse can be read)."""
     import platform
-    import time
     t0 = time.time()
     c = make_llm(kind)
     print(f"backend={kind} python={platform.python_version()} load_s={time.time() - t0:.1f}")
@@ -216,9 +225,93 @@ def smoke(kind: str) -> int:
     return 0 if ok else 1
 
 
-if __name__ == "__main__":  # python -m claimcheck.llm --smoke vllm
-    import sys
-    args = sys.argv[1:]
-    if args[:1] != ["--smoke"]:
-        sys.exit("usage: python -m claimcheck.llm --smoke [mock|vllm|transformers]")
-    sys.exit(smoke(args[1] if len(args) > 1 else "mock"))
+def speed(kind: str, n: int = 50, configs: str = "L4,L8", data_dir: str = "tests/fixtures",
+          out: str = "results/speed_raw.json") -> int:
+    """Task 2: time >= n real generate_json calls by running the real pipeline (real prompts) on the dev split, and
+    print a markdown summary for docs/SPEED.md. Stops after the query during which the n-th call happened."""
+    import statistics
+    from pathlib import Path
+    from . import config as cfg
+    from .data_io import load_catalog, load_queries
+    from .pipeline import build_deps, run_query
+
+    t0 = time.time()
+    llm = make_llm(kind)
+    load_s = time.time() - t0
+    cat = load_catalog(Path(data_dir))
+    queries = load_queries(Path(data_dir), "dev")  # dev only: never time or tune on test/sealed
+    deps = build_deps(llm, cat)
+    per_config = []
+    for name in [c.strip() for c in configs.split(",") if c.strip()]:
+        flags = cfg.with_retriever(cfg.get(name), "bm25")  # isolate LLM time; dense retriever is checked separately
+        c0, t1, done = llm.calls, time.time(), 0
+        for q in queries:
+            if llm.calls >= n:
+                break
+            run_query(q, flags, deps, config_name=name)
+            done += 1
+        if done:
+            per_config.append({"config": name, "queries": done, "calls": llm.calls - c0,
+                               "s_per_query": (time.time() - t1) / done})
+        if llm.calls >= n:
+            break
+
+    calls, js = llm.call_log, llm.json_log
+    if not calls:
+        sys.exit("no LLM calls were made: check --data-dir has dev queries")
+    secs = [c["s"] for c in calls]
+    first_fail = sum(not j["first_ok"] for j in js)
+    final_fail = sum(not j["final_ok"] for j in js)
+    gpu = "cpu"
+    try:
+        import torch
+        if torch.cuda.is_available():
+            gpu = f"{torch.cuda.device_count()}x {torch.cuda.get_device_name(0)}"
+    except ImportError:
+        pass
+    model = getattr(llm, "model", None)
+    model = getattr(model, "name_or_path", model) if model is not None else getattr(llm, "model_id", kind)
+
+    lines = [f"Date: {time.strftime('%Y-%m-%d %H:%M')}, backend: {kind}, model: {model}, GPU: {gpu}, "
+             f"data: {data_dir} (dev), retriever: bm25, load: {load_s:.0f} s", "",
+             f"**{len(calls)} calls, mean {statistics.mean(secs):.2f} s/call, median {statistics.median(secs):.2f} s, "
+             f"max {max(secs):.2f} s.**  "
+             f"JSON: {len(js)} generate_json calls, first-try parse failures {first_fail} "
+             f"({100 * first_fail / max(len(js), 1):.1f}%), still failing after retry {final_fail} "
+             f"({100 * final_fail / max(len(js), 1):.1f}%).", "",
+             "| task | calls | mean s | max s | mean prompt chars | mean output chars | JSON fail after retry |",
+             "|---|---|---|---|---|---|---|"]
+    for task in sorted({c["task"] for c in calls}):
+        cs = [c for c in calls if c["task"] == task]
+        jf = sum(not j["final_ok"] for j in js if j["task"] == task)
+        jn = sum(j["task"] == task for j in js)
+        lines.append(f"| {task or '(none)'} | {len(cs)} | {statistics.mean(c['s'] for c in cs):.2f} | "
+                     f"{max(c['s'] for c in cs):.2f} | {statistics.mean(c['prompt_chars'] for c in cs):.0f} | "
+                     f"{statistics.mean(c['out_chars'] for c in cs):.0f} | {jf}/{jn} |")
+    lines += ["", "| config | queries | LLM calls | calls/query | s/query |", "|---|---|---|---|---|"]
+    for p in per_config:
+        lines.append(f"| {p['config']} | {p['queries']} | {p['calls']} | {p['calls'] / p['queries']:.1f} | "
+                     f"{p['s_per_query']:.1f} |")
+    report = "\n".join(lines)
+    print(report)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps({"backend": kind, "model": str(model), "gpu": gpu, "load_s": load_s,
+                                     "per_config": per_config, "calls": calls, "json": js}, indent=1))
+    print(f"\nraw per-call log written to {out}")
+    return 0
+
+
+if __name__ == "__main__":  # python -m claimcheck.llm --smoke vllm  |  python -m claimcheck.llm --speed vllm [--n 50]
+    import argparse
+    ap = argparse.ArgumentParser(prog="python -m claimcheck.llm")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--smoke", metavar="BACKEND", nargs="?", const="mock", choices=["mock", "vllm", "transformers"])
+    mode.add_argument("--speed", metavar="BACKEND", nargs="?", const="mock", choices=["mock", "vllm", "transformers"])
+    ap.add_argument("--n", type=int, default=50, help="--speed: minimum number of LLM calls to time")
+    ap.add_argument("--configs", default="L4,L8", help="--speed: configs to run, in order, until --n calls")
+    ap.add_argument("--data-dir", default="tests/fixtures", help="--speed: data with a dev split")
+    ap.add_argument("--out", default="results/speed_raw.json", help="--speed: raw per-call log")
+    a = ap.parse_args()
+    if a.smoke:
+        sys.exit(smoke(a.smoke))
+    sys.exit(speed(a.speed, a.n, a.configs, a.data_dir, a.out))
