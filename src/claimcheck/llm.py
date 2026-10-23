@@ -13,6 +13,7 @@ the owner of the run notebook does is smoke-test them with `python -m claimcheck
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -60,8 +61,13 @@ class LLMClient(ABC):
         self.calls += 1
         t0 = time.perf_counter()
         out = self._generate(prompt, max_tokens, temperature)
-        self.call_log.append({"task": task_of(prompt), "s": time.perf_counter() - t0,
-                              "prompt_chars": len(prompt), "out_chars": len(out or "")})
+        rec = {"task": task_of(prompt), "s": time.perf_counter() - t0,
+               "prompt_chars": len(prompt), "out_chars": len(out or "")}
+        self.call_log.append(rec)
+        trace = os.environ.get("CLAIMCHECK_TRACE")  # path: append every prompt + raw reply, for reading outputs by eye
+        if trace:
+            with open(trace, "a", encoding="utf-8") as f:
+                f.write(json.dumps({**rec, "prompt": prompt, "output": out}, ensure_ascii=False) + "\n")
         return out
 
     def generate_json(self, prompt: str, max_tokens: int = 512, retries: int = 1):
