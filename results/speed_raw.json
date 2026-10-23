@@ -1,0 +1,695 @@
+{
+ "backend": "vllm",
+ "model": "Qwen/Qwen2.5-7B-Instruct-AWQ",
+ "gpu": "2x Tesla T4",
+ "load_s": 70.65564465522766,
+ "per_config": [
+  {
+   "config": "L4",
+   "queries": 6,
+   "calls": 19,
+   "s_per_query": 3.1705652475357056
+  },
+  {
+   "config": "L8",
+   "queries": 6,
+   "calls": 42,
+   "s_per_query": 7.048546512921651
+  }
+ ],
+ "calls": [
+  {
+   "task": "tool_search",
+   "s": 0.5164313020000009,
+   "prompt_chars": 302,
+   "out_chars": 58
+  },
+  {
+   "task": "select_listing",
+   "s": 1.617795704999935,
+   "prompt_chars": 1142,
+   "out_chars": 212
+  },
+  {
+   "task": "extract_claims",
+   "s": 1.244122402999892,
+   "prompt_chars": 495,
+   "out_chars": 196
+  },
+  {
+   "task": "tool_search",
+   "s": 0.42767038799956936,
+   "prompt_chars": 282,
+   "out_chars": 56
+  },
+  {
+   "task": "select_listing",
+   "s": 1.716188202000012,
+   "prompt_chars": 1159,
+   "out_chars": 255
+  },
+  {
+   "task": "extract_claims",
+   "s": 1.3533759980000468,
+   "prompt_chars": 538,
+   "out_chars": 239
+  },
+  {
+   "task": "tool_search",
+   "s": 0.360973821999778,
+   "prompt_chars": 272,
+   "out_chars": 46
+  },
+  {
+   "task": "tool_search",
+   "s": 0.23420503799979997,
+   "prompt_chars": 259,
+   "out_chars": 33
+  },
+  {
+   "task": "select_listing",
+   "s": 1.8017513989998406,
+   "prompt_chars": 1417,
+   "out_chars": 253
+  },
+  {
+   "task": "extract_claims",
+   "s": 1.6397100590002083,
+   "prompt_chars": 536,
+   "out_chars": 265
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.4567987830000675,
+   "prompt_chars": 560,
+   "out_chars": 38
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.3718889169999784,
+   "prompt_chars": 544,
+   "out_chars": 38
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.3717537980000998,
+   "prompt_chars": 547,
+   "out_chars": 38
+  },
+  {
+   "task": "tool_search",
+   "s": 0.3861363880000681,
+   "prompt_chars": 275,
+   "out_chars": 49
+  },
+  {
+   "task": "select_listing",
+   "s": 1.6007714209999904,
+   "prompt_chars": 673,
+   "out_chars": 199
+  },
+  {
+   "task": "extract_claims",
+   "s": 1.4168631839997943,
+   "prompt_chars": 482,
+   "out_chars": 198
+  },
+  {
+   "task": "tool_search",
+   "s": 0.4216879320001681,
+   "prompt_chars": 328,
+   "out_chars": 69
+  },
+  {
+   "task": "select_listing",
+   "s": 1.7186289890000808,
+   "prompt_chars": 1563,
+   "out_chars": 216
+  },
+  {
+   "task": "extract_claims",
+   "s": 1.3604250759999559,
+   "prompt_chars": 499,
+   "out_chars": 246
+  },
+  {
+   "task": "taste_update",
+   "s": 1.3962166840001373,
+   "prompt_chars": 543,
+   "out_chars": 143
+  },
+  {
+   "task": "clarify_check",
+   "s": 0.3950410100001136,
+   "prompt_chars": 605,
+   "out_chars": 29
+  },
+  {
+   "task": "tool_search",
+   "s": 0.4498680530000456,
+   "prompt_chars": 302,
+   "out_chars": 58
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.7738940539998111,
+   "prompt_chars": 756,
+   "out_chars": 62
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.6846623460000956,
+   "prompt_chars": 716,
+   "out_chars": 62
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.6786129150000306,
+   "prompt_chars": 702,
+   "out_chars": 62
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.7135466390000147,
+   "prompt_chars": 799,
+   "out_chars": 62
+  },
+  {
+   "task": "select_listing",
+   "s": 1.873183092999625,
+   "prompt_chars": 1421,
+   "out_chars": 239
+  },
+  {
+   "task": "extract_claims",
+   "s": 2.2989324099999067,
+   "prompt_chars": 522,
+   "out_chars": 323
+  },
+  {
+   "task": "tradeoff",
+   "s": 1.2970679609998115,
+   "prompt_chars": 470,
+   "out_chars": 162
+  },
+  {
+   "task": "taste_update",
+   "s": 1.6182754090000344,
+   "prompt_chars": 523,
+   "out_chars": 154
+  },
+  {
+   "task": "clarify_check",
+   "s": 0.399300526999923,
+   "prompt_chars": 564,
+   "out_chars": 29
+  },
+  {
+   "task": "tool_search",
+   "s": 0.4690642420000586,
+   "prompt_chars": 282,
+   "out_chars": 56
+  },
+  {
+   "task": "select_listing",
+   "s": 2.2604162379998343,
+   "prompt_chars": 1426,
+   "out_chars": 289
+  },
+  {
+   "task": "extract_claims",
+   "s": 2.913437710999915,
+   "prompt_chars": 572,
+   "out_chars": 423
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.4422958750001271,
+   "prompt_chars": 586,
+   "out_chars": 43
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.41718259200024477,
+   "prompt_chars": 593,
+   "out_chars": 38
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.41734900999972524,
+   "prompt_chars": 568,
+   "out_chars": 38
+  },
+  {
+   "task": "tradeoff",
+   "s": 1.7168174030002774,
+   "prompt_chars": 470,
+   "out_chars": 260
+  },
+  {
+   "task": "taste_update",
+   "s": 0.9437262639999062,
+   "prompt_chars": 513,
+   "out_chars": 105
+  },
+  {
+   "task": "clarify_check",
+   "s": 0.39234128600037366,
+   "prompt_chars": 551,
+   "out_chars": 29
+  },
+  {
+   "task": "tool_search",
+   "s": 0.4046522250000635,
+   "prompt_chars": 272,
+   "out_chars": 46
+  },
+  {
+   "task": "taste_update",
+   "s": 1.1768966760000694,
+   "prompt_chars": 500,
+   "out_chars": 113
+  },
+  {
+   "task": "clarify_check",
+   "s": 0.9862369269999363,
+   "prompt_chars": 525,
+   "out_chars": 115
+  },
+  {
+   "task": "taste_update",
+   "s": 1.685486795000088,
+   "prompt_chars": 516,
+   "out_chars": 152
+  },
+  {
+   "task": "clarify_check",
+   "s": 1.0164029550001032,
+   "prompt_chars": 557,
+   "out_chars": 118
+  },
+  {
+   "task": "taste_update",
+   "s": 1.1533991019996392,
+   "prompt_chars": 511,
+   "out_chars": 101
+  },
+  {
+   "task": "clarify_check",
+   "s": 0.41604318700001386,
+   "prompt_chars": 531,
+   "out_chars": 29
+  },
+  {
+   "task": "taste_update",
+   "s": 1.4177575010003238,
+   "prompt_chars": 547,
+   "out_chars": 136
+  },
+  {
+   "task": "tool_search",
+   "s": 0.4749581019996185,
+   "prompt_chars": 328,
+   "out_chars": 69
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.7592470579998007,
+   "prompt_chars": 669,
+   "out_chars": 61
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.7487511119998089,
+   "prompt_chars": 653,
+   "out_chars": 61
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.758620463999705,
+   "prompt_chars": 662,
+   "out_chars": 62
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.7463616149998415,
+   "prompt_chars": 643,
+   "out_chars": 62
+  },
+  {
+   "task": "extract_aspects",
+   "s": 0.7398901020001176,
+   "prompt_chars": 610,
+   "out_chars": 62
+  },
+  {
+   "task": "select_listing",
+   "s": 2.029512839999825,
+   "prompt_chars": 2009,
+   "out_chars": 226
+  },
+  {
+   "task": "extract_claims",
+   "s": 1.941240034999737,
+   "prompt_chars": 509,
+   "out_chars": 287
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.4099123710002459,
+   "prompt_chars": 538,
+   "out_chars": 38
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.4121601520000695,
+   "prompt_chars": 534,
+   "out_chars": 38
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.41103761299973485,
+   "prompt_chars": 526,
+   "out_chars": 38
+  },
+  {
+   "task": "verify_claim",
+   "s": 0.40690680599982443,
+   "prompt_chars": 551,
+   "out_chars": 38
+  },
+  {
+   "task": "tradeoff",
+   "s": 1.6368496009999944,
+   "prompt_chars": 481,
+   "out_chars": 190
+  }
+ ],
+ "json": [
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "taste_update",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "clarify_check",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tradeoff",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "taste_update",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "clarify_check",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tradeoff",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "taste_update",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "clarify_check",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "taste_update",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "clarify_check",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "taste_update",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "clarify_check",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "taste_update",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "clarify_check",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "taste_update",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tool_search",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_aspects",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "select_listing",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "extract_claims",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "verify_claim",
+   "first_ok": true,
+   "final_ok": true
+  },
+  {
+   "task": "tradeoff",
+   "first_ok": true,
+   "final_ok": true
+  }
+ ]
+}
