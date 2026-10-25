@@ -31,19 +31,53 @@ def task_of(prompt: str) -> str:
 
 def extract_json(text: str):
     """Pull the first JSON object/array out of a model reply (handles ```json fences and chatter). None on failure."""
+    return _extract(text)[0]
+
+
+def _extract(text: str):
+    """extract_json plus a flag: True when the object only parsed after closing brackets the model left open."""
     if text is None:
-        return None
+        return None, False
     t = text.strip()
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t, flags=re.S)
-    for opener, closer in (("{", "}"), ("[", "]")):
-        s = t.find(opener)
-        e = t.rfind(closer)
-        if s != -1 and e > s:
+    s, e = t.find("{"), t.rfind("}")
+    if s != -1 and e > s:
+        try:
+            return json.loads(t[s:e + 1]), False
+        except json.JSONDecodeError:
+            pass
+    if s != -1:  # Qwen sometimes stops right before the final "}" (docs/PROMPT_LOG.md, 25 Oct)
+        fixed = _close_brackets(t[s:])
+        if fixed is not None:
             try:
-                return json.loads(t[s:e + 1])
+                return json.loads(fixed), True
             except json.JSONDecodeError:
-                continue
-    return None
+                pass
+    s, e = t.find("["), t.rfind("]")
+    if s != -1 and e > s:
+        try:
+            return json.loads(t[s:e + 1]), False
+        except json.JSONDecodeError:
+            pass
+    return None, False
+
+
+def _close_brackets(t: str):
+    """Append the closers for brackets left open at the end of t (strings respected). None if t is unbalanced."""
+    stack, in_str, esc = [], False, False
+    for ch in t:
+        if in_str:
+            esc, in_str = (False, in_str) if esc else (ch == "\\", ch != '"')
+        elif ch == '"':
+            in_str = True
+        elif ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+        elif ch in "}]":
+            if not stack or stack.pop() != ch:
+                return None
+    if not stack:
+        return None
+    return t + ('"' if in_str else "") + "".join(reversed(stack))
 
 
 class LLMClient(ABC):
@@ -73,11 +107,12 @@ class LLMClient(ABC):
     def generate_json(self, prompt: str, max_tokens: int = 512, retries: int = 1):
         """Returns parsed JSON or None. Retries once (same prompt, temperature 0 => usually identical, so the retry
         appends a reminder)."""
-        out = extract_json(self.generate(prompt, max_tokens))
-        first_ok = out is not None
+        out, repaired = _extract(self.generate(prompt, max_tokens))
+        first_ok = isinstance(out, dict)  # every prompt asks for an object; a bare list or None is a failure
         if out is None and retries > 0:
-            out = extract_json(self.generate(prompt + "\n\nReply with ONLY valid JSON.", max_tokens))
-        self.json_log.append({"task": task_of(prompt), "first_ok": first_ok, "final_ok": out is not None})
+            out, repaired = _extract(self.generate(prompt + "\n\nReply with ONLY valid JSON.", max_tokens))
+        self.json_log.append({"task": task_of(prompt), "first_ok": first_ok, "final_ok": isinstance(out, dict),
+                              "repaired": repaired})
         return out
 
 
@@ -268,6 +303,7 @@ def speed(kind: str, n: int = 50, configs: str = "L4,L8", data_dir: str = "tests
     secs = [c["s"] for c in calls]
     first_fail = sum(not j["first_ok"] for j in js)
     final_fail = sum(not j["final_ok"] for j in js)
+    repaired = sum(j.get("repaired", False) for j in js)
     gpu = "cpu"
     try:
         import torch
@@ -284,7 +320,8 @@ def speed(kind: str, n: int = 50, configs: str = "L4,L8", data_dir: str = "tests
              f"max {max(secs):.2f} s.**  "
              f"JSON: {len(js)} generate_json calls, first-try parse failures {first_fail} "
              f"({100 * first_fail / max(len(js), 1):.1f}%), still failing after retry {final_fail} "
-             f"({100 * final_fail / max(len(js), 1):.1f}%).", "",
+             f"({100 * final_fail / max(len(js), 1):.1f}%), parsed only after closing a missing bracket {repaired} "
+             f"({100 * repaired / max(len(js), 1):.1f}%).", "",
              "| task | calls | mean s | max s | mean prompt chars | mean output chars | JSON fail after retry |",
              "|---|---|---|---|---|---|---|"]
     for task in sorted({c["task"] for c in calls}):

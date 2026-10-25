@@ -168,6 +168,24 @@ success, because a list is valid JSON. The real failure rate for structured repl
 5. **Run-to-run variation:** this run's `select_listing` answers match the 24 Oct run word for word, while the two
    25 Oct runs before it differed. So at least two answer variants appear across sessions for unchanged prompts.
 
+### Correction and decision on the missing `}` (25 Oct)
+
+Counting closing brackets in every reply of the four runs: v0 and v1 never dropped one (0 of 5 EXTRACT replies each;
+one v1 reply had a note after a complete object). It started with the v2 EXTRACT wording (4 of 5) and continued in
+v2.1 (3 of 5), so restoring the old last line was not the fix. Only EXTRACT is affected; tool_search, select_listing
+and verify_claim replies were always complete. The exact trigger inside the v2 wording is unknown.
+
+Decision: keep v2.1 (going back to v0 would bring back the wrong verdicts and opinion claims) and handle the format
+problem in code; judge the prompt wording again on the real dev data, where 60+ queries give a real rate.
+
+Code change in `llm.py` (all prompts benefit):
+- `extract_json` now closes brackets the reply left open (strings respected) before falling back to the inner list.
+  Offline checks: the broken v2 reply, a VERIFY reply missing `}`, a `}` inside a string and a reply cut inside a
+  string all parse to the object; unbalanced text and garbage still return None. A reply cut mid-sentence yields a
+  cut claim, so repaired replies are counted.
+- `generate_json` logs `first_ok` / `final_ok` as "got an object" (a bare list or None is a failure) plus a
+  `repaired` flag; `--speed` reports how many replies parsed only after the repair.
+
 ### Summary of task 3 (v0 → v2.1, L4, practice data)
 
 | | v0 | v2.1 |
