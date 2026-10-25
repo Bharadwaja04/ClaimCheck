@@ -4,9 +4,9 @@ Format:  `YYYY-MM-DD  P#  done: … | blocked: … | tomorrow: …`
 Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 
 **2026-10-25  P3**
-- done: Tested the system on the 6 practice questions with the real model (L1–L4) and read every answer. The rule filter and the attack-review filter work. Improved the claim-checking prompts in verify.py in two rounds (v1, v2): wrong "contradict" verdicts went from 3 to 0 and opinion claims from 7 to about 1. Wrote everything in docs/PROMPT_LOG.md. Also noticed the same prompt can give different wording on different Kaggle days, which matters for comparing results.
-- blocked: nothing. Note for the team: the practice question q05 marks the same product as both forbidden and acceptable (fixture issue for Bharadwaj; real attack cases are Charan's).
-- tomorrow: Fix the last claim-extraction bug (the model sometimes leaves out the closing bracket of its reply, so no claims get checked), re-run L4, and finish the prompt log.
+- done: Finished task 3. Tested the system on the 6 practice questions with the real model (L1–L4) and read every answer; the rule filter and the attack-review filter work. Improved the claim-checking in verify.py in three rounds (v1, v2, v2.1): wrong "contradict" verdicts went from 3 to 0, opinion and shop-fact claims from 7 to 0, and model calls from 44 to 28. Fixed a bug where a reply missing its closing bracket meant no claims were checked. Everything is in docs/PROMPT_LOG.md. Also noticed the same prompt can give different wording on different Kaggle days, which matters for comparing results.
+- blocked: nothing. Notes for the team: (1) the practice question q05 marks the same product as both forbidden and acceptable (fixture issue for Bharadwaj; real attack cases are Charan's); (2) results can vary slightly between Kaggle sessions even with the same code.
+- tomorrow: Wait for Charan's real dev data; meanwhile check the remaining prompts (taste, aspects, trade-off) on the practice data and prepare for running L4 on real dev data (due 29 Oct).
 
 **2026-10-24  P3**
 - done: Measured model speed on Kaggle (docs/SPEED.md): one model call takes about 1 second, and every reply was valid JSON (0 failures in 61 calls), so the whole study fits in our Kaggle GPU time. Also added an option to save every prompt and model reply to a file so we can read them.

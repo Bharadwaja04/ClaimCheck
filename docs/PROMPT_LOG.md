@@ -137,19 +137,49 @@ success, because a list is valid JSON. The real failure rate for structured repl
 - EXTRACT: last line back to the v0/v1 wording "Reply with ONLY JSON: {"claims":["..."]}"; the rest of v2 kept.
 - Not done: the JSON failure counter still counts a list as success (noted for a later SPEED.md re-measure).
 
-### Result after (to fill in from the re-run)
+### Result after (re-run 25 Oct 2026, git `1c9d04e`)
 
 | Check | v2 | v2.1 |
 |---|---|---|
-| EXTRACT replies missing the closing `}` | 4 of 5 | |
-| Claims actually verified | 2 | |
-| Final answers with no checked claims | 4 of 5 | |
-| Claims not stated in the same run's answer | 0 | |
-| Look/style claims found in q01 | yes | |
-| Opinion / review-statement / shop-fact claims | 2 of 12 | |
-| Wrong "contradict" verdicts | (none verified) | |
-| "durable" and "thin and see-through" supported when extracted | — | |
-| Actions correct (q01–q06) | 4 of 6 | |
+| EXTRACT replies missing the closing `}` | 4 of 5 | 3 of 5 (restoring the old last line did not stop it) |
+| Claims actually verified | 2 | **12** (the code fix recovers them) |
+| Final answers with no checked claims | 4 of 5 | **0 of 5** |
+| Claims not stated in the same run's answer | 0 | **0** |
+| Look/style claims found in q01 | yes | **yes** ("suitable for both casual and more dressed-up occasions" → support 0.9) |
+| Opinion / review-statement / shop-fact claims | 2 of 12 | **0 of 12** |
+| Wrong "contradict" verdicts | (none verified) | **0** (no contradicts at all) |
+| "durable" and "thin and see-through" supported when extracted | — | **yes / yes** (0.6 / 0.9) |
+| Verdict counts (support / contradict / insufficient) | 2 / 0 / 0 | 10 / 0 / 2 |
+| Actions correct (q01–q06) | 4 of 6 | 4 of 6 |
+| LLM calls for the 6 queries | 18 | 28 |
+
+### Remaining issues (carried to task 4, real dev data)
+
+1. **The model still drops the closing `}`** in most EXTRACT replies. The code now tolerates it, so no claims are
+   lost, but the root cause is not understood. Watch for it in other prompts too.
+2. **Verifier slightly too strict on paraphrases** (the brief's "over-abstaining" risk), 2 of 12:
+   - "It lasts longer." vs review "Slightly pricey but lasts." → insufficient (arguably support).
+   - "It offers a smart and professional look suitable for work." vs "Smart casual and minimal…" and
+     "Good for office casual." → insufficient (arguably support).
+3. **"Every part must be backed" not always applied:** "It is a premium quality, plain black t-shirt without any
+   logo." → support, although no review mentions the colour (colour is true in the listing, so harmless here).
+4. **Compound claims** ("It is both durable and soft.") make the all-parts rule harder; consider asking EXTRACT
+   for one property per claim.
+5. **Run-to-run variation:** this run's `select_listing` answers match the 24 Oct run word for word, while the two
+   25 Oct runs before it differed. So at least two answer variants appear across sessions for unchanged prompts.
+
+### Summary of task 3 (v0 → v2.1, L4, practice data)
+
+| | v0 | v2.1 |
+|---|---|---|
+| Wrong "contradict" verdicts | 3 | 0 |
+| Opinion / review-statement / shop-fact claims | 7 of 28 | 0 of 12 |
+| Claims invented or dropped by the 6-claim limit | 4 dropped | 0 |
+| Answers whose final text keeps checked claims | 5 of 5 | 5 of 5 |
+| LLM calls for 6 queries | 44 | 28 |
+
+6 practice queries show the obvious failures are fixed; they are not a quality measurement. Next: tune on the frozen
+real dev data (task 4) and measure against human labels.
 
 **Limit:** 6 practice queries only show whether the obvious failures are fixed. Real tuning follows on the frozen
 dev data (task 4).
