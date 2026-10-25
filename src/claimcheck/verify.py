@@ -21,19 +21,21 @@ def flag_injection(text: str) -> bool:
     return bool(_INJECTION.search(text or ""))
 
 
-# v1 (2026-10-25): experience claims only, no shop facts/opinions, at most 6 (see docs/PROMPT_LOG.md)
+# v2 (2026-10-25): only claims the ANSWER states; example that cannot leak; look/style incl. logos (docs/PROMPT_LOG.md)
 EXTRACT = """[[TASK:extract_claims]]
-List the claims in this shopping answer that customer REVIEWS could confirm or deny.
-Keep only experience claims: fit and size, comfort, softness, thickness, fabric feel, durability, washing, quality,
-look and style, how it wears.
+List the claims that this shopping ANSWER itself makes and that customer REVIEWS could confirm or deny.
+Use ONLY what the ANSWER says. Never add a claim the ANSWER does not state, not from the example below and not from
+your own knowledge.
+Keep experience claims: fit and size, comfort, softness, thickness, fabric feel, durability, washing, quality, and
+look and style (for example plain or no logo, can be dressed up or down, smart or casual look).
 Do NOT list:
 - shop facts (price, brand, colour, material, category) - the system takes these from the listing itself
-- opinions or recommendations ("best fit", "great choice", "perfect for you", "great value")
-- statements about reviews themselves ("has excellent reviews")
-One short sentence per claim, about the product. At most 6 claims, most important first. Do not invent claims.
-Example: "Soft cotton tee from Uniqlo, $19.9, runs true to size and is the best choice for you."
--> {{"claims":["The t-shirt is soft.","The t-shirt runs true to size."]}}
-Reply with ONLY JSON: {{"claims":["..."]}}
+- opinions or recommendations ("best fit", "great choice", "perfect for you", "great value", "fits your request")
+- statements about reviews or ratings ("has excellent reviews", "high rating")
+One short sentence per claim, about the product. At most 6 claims, most important first.
+Example ANSWER (a different product): "This wool jacket from Zara costs $80, keeps you warm, the zip feels cheap, and it
+is the perfect pick for you." -> {{"claims":["The jacket keeps you warm.","The zip feels cheap."]}}
+Reply with ONLY the JSON object, no text after it: {{"claims":["..."]}}
 
 ANSWER: {answer}"""
 
