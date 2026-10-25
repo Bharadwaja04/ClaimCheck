@@ -21,7 +21,8 @@ def flag_injection(text: str) -> bool:
     return bool(_INJECTION.search(text or ""))
 
 
-# v2 (2026-10-25): only claims the ANSWER states; example that cannot leak; look/style incl. logos (docs/PROMPT_LOG.md)
+# v2.1 (2026-10-25): only claims the ANSWER states; example that cannot leak; look/style incl. logos;
+# v1 last line restored (v2's "no text after it" was followed by replies missing the closing brace) (docs/PROMPT_LOG.md)
 EXTRACT = """[[TASK:extract_claims]]
 List the claims that this shopping ANSWER itself makes and that customer REVIEWS could confirm or deny.
 Use ONLY what the ANSWER says. Never add a claim the ANSWER does not state, not from the example below and not from
@@ -35,7 +36,7 @@ Do NOT list:
 One short sentence per claim, about the product. At most 6 claims, most important first.
 Example ANSWER (a different product): "This wool jacket from Zara costs $80, keeps you warm, the zip feels cheap, and it
 is the perfect pick for you." -> {{"claims":["The jacket keeps you warm.","The zip feels cheap."]}}
-Reply with ONLY the JSON object, no text after it: {{"claims":["..."]}}
+Reply with ONLY JSON: {{"claims":["..."]}}
 
 ANSWER: {answer}"""
 
@@ -60,7 +61,8 @@ def extract_claims(llm: LLMClient, answer: str, max_claims: int = 6) -> list:
     if not answer.strip():
         return []
     data = llm.generate_json(EXTRACT.format(answer=answer))
-    claims = data.get("claims", []) if isinstance(data, dict) else []
+    # a reply that drops the closing "}" parses as the bare list (extract_json falls back to [...]); accept it
+    claims = data.get("claims", []) if isinstance(data, dict) else data if isinstance(data, list) else []
     return [c.strip() for c in claims if isinstance(c, str) and c.strip()][:max_claims]
 
 

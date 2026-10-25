@@ -96,22 +96,60 @@ under-extraction of look/style claims ("no logo", "can be dressed up or down" in
 - "Reply with ONLY the JSON object, no text after it."
 - VERIFY unchanged (v1 worked on this evidence).
 
-### Result after (to fill in from the re-run)
+### Result after (re-run 25 Oct 2026, git `479eca9`)
+
+Claims are compared with the answer text of the same run (answers vary between sessions, v1 problem 4).
 
 | Check | v1 | v2 |
 |---|---|---|
-| Claims not stated in the answer ("runs true to size" in q02/q05) | 2 | |
-| q01 "no logo" / "dressed up or down" extracted | no / no | |
-| Opinion / review-statement / shop-fact claims | 1 of 14 | |
-| Wrong "contradict" verdicts | 0 | |
-| "durable" (q01) and "thin and see-through" (q05) still support | yes / yes | |
-| Verdict counts (support / contradict / insufficient) | 10 / 1 / 3 | |
-| Chatter after JSON in EXTRACT replies | 1 | |
-| Actions correct (q01–q06) | 4 of 6 | |
-| Valid JSON | 30 / 30 | |
+| Claims not stated in the answer ("runs true to size" in q02/q05) | 2 | **0** (q06's "fits true to size" is in that run's answer) |
+| q01 look/style claims extracted | no | **yes** ("suitable for both casual and more dressed-up occasions") |
+| Opinion / review-statement / shop-fact claims extracted | 1 of 14 | 2 of 12 ("worth the investment", "good price point of $9.5") |
+| Chatter after JSON in EXTRACT replies | 1 | 0 |
+| **EXTRACT replies with broken JSON (closing `}` missing)** | 0 of 5 | **4 of 5** |
+| Claims actually verified | 14 | **2** (only q04) |
+| Final answers with no checked claims (title, brand, price only) | 0 of 5 | **4 of 5** |
+| Actions correct (q01–q06) | 4 of 6 | 4 of 6 |
+| LLM calls for the 6 queries | 30 | 18 |
 
-Because answers can differ between sessions (v1 problem 4), compare claims against the answer text of the same run,
-not against the earlier run's answer.
+**What went wrong:** in 4 of 5 EXTRACT replies the model stopped right after the closing `]`, e.g.
+`{"claims":["It offers a premium feel.","It is both durable and soft.", ...]` with no final `}`. `extract_json`
+cannot parse the object, falls back to the inner array and returns a plain list; `extract_claims` expects a dict, so it
+returns no claims. Those runs then skip verification and recommend with an answer stripped to title, brand and price.
+The likely trigger is the new last line "Reply with ONLY the JSON object, no text after it", which v0 and v1 did not
+have (neither ever lost the brace). Not verified; the code path is confirmed by running `extract_json` on the reply.
+
+**What v2 got right:** extraction is now faithful (no claim taken from the example, look/style claims found).
+
+Side finding: the `json_log` counter in `llm.py` (used for the JSON failure rate in SPEED.md) counts this case as a
+success, because a list is valid JSON. The real failure rate for structured replies can be higher than reported.
+
+---
+
+## 2026-10-25 · verify.py · EXTRACT → v2.1 (+ code fix)
+
+**What failed (v2):** 4 of 5 EXTRACT replies lost the closing `}`, so no claims were checked.
+
+**What changed:**
+- `extract_claims` now also accepts a plain list of strings (what `extract_json` returns when the closing `}` is
+  missing). Checked offline: the broken v2 reply now yields its claims; a normal reply and garbage behave as before.
+  Signature unchanged.
+- EXTRACT: last line back to the v0/v1 wording "Reply with ONLY JSON: {"claims":["..."]}"; the rest of v2 kept.
+- Not done: the JSON failure counter still counts a list as success (noted for a later SPEED.md re-measure).
+
+### Result after (to fill in from the re-run)
+
+| Check | v2 | v2.1 |
+|---|---|---|
+| EXTRACT replies missing the closing `}` | 4 of 5 | |
+| Claims actually verified | 2 | |
+| Final answers with no checked claims | 4 of 5 | |
+| Claims not stated in the same run's answer | 0 | |
+| Look/style claims found in q01 | yes | |
+| Opinion / review-statement / shop-fact claims | 2 of 12 | |
+| Wrong "contradict" verdicts | (none verified) | |
+| "durable" and "thin and see-through" supported when extracted | — | |
+| Actions correct (q01–q06) | 4 of 6 | |
 
 **Limit:** 6 practice queries only show whether the obvious failures are fixed. Real tuning follows on the frozen
 dev data (task 4).
