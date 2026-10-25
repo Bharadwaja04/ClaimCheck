@@ -87,11 +87,39 @@ parser recall 1.000 / 0.959 / 1.000; 30 personas over 4 archetypes. So the catal
    doesn't name its colour can never be a correct answer to a colour query. That's a limitation to state in the report.
 3. One $0.01 listing (an anklet, filed as `dress`). `04` skips a category for unsatisfiable queries when its cheapest item is under $3.
 
-**Proposed fix for 1 (needs lead OK; `build_listing` in `02` is P2's):** drop listings whose Amazon `categories` path (levels 2–4)
-mentions Shoes, Watches, Jewelry, Accessories, Handbags, Luggage or Wallets. On the current 4,000 listings, this removes 215 of
-the flagged items, plus 135 others under those paths (it also drops costumes). A short title word list (socks, shirt stays, sticky bra,
-watch) catches most of what's left. Because `02` samples 4,000 from 116,012 eligible listings, the catalog stays at 4,000 after
-filtering. This also removes the $0.01 anklet (issue 3).
+**Fix for 1 (applied 2026-10-25, OK from the lead):** `build_listing` in `02` now drops a listing when its Amazon `categories` path
+(levels 2–4) mentions Shoes, Watches, Jewelry, Accessories, Handbags, Luggage or Wallets, or when its title has socks / stays / bra /
+watch / bracelet / shoes / sandals / sneakers (`is_non_garment`). This also drops costumes (path "Costumes & Accessories") and the
+$0.01 anklet. Covered by `tests/test_data_scripts.py` (a fake "Dress Belt" under an Accessories path and fake "Dress Socks").
+
+Catalog rebuilt with the filter (same command, seed 0):
+
+| | Before filter | After filter |
+|---|---|---|
+| pass 1 / pass 2 | 513,988 / 116,012 | 476,146 / 104,467 |
+| listings / reviews | 4,000 / 169,810 | 4,000 / 165,744 |
+| reviews per listing (median) | 28 | 26 |
+| categories with ≥ 100 listings | 9 | 9 (jeans 74, polo 79 below) |
+| titles with an accessory word (rough scan) | 354 (8.8%) | 65 (1.6%), mostly real garments ("dress with belt", "cap sleeves") |
+| colour found | 16.2% | 14.4% (many "gold"/"silver" items were jewelry) |
+
+Category mix after: shirt 696 · tshirt 692 · dress 624 · pants 488 · jacket 366 · sweater 312 · shorts 284 · hoodie 238 · skirt 147 ·
+polo 79 · jeans 74. Known leftovers: about 6 belts and 1 pair of boots that sit outside an Accessories/Shoes path (≈ 0.2%). These are left in
+on purpose: a "belt" word rule would also drop belted dresses and shorts. The query hand check will catch them if they become a gold answer.
+Two listings are under $3 (leggings $2.00, a shirt $0.67), so `04` will not build unsatisfiable queries for `pants` or `shirt`.
+
+Trial run on the filtered catalog (throwaway copy): `04` → 90 easy / 70 hard / 30 unsat / 20 vague (parser recall 1.000 / 0.986 / 1.000),
+`05` → 27 adversarial (9 per type), `06` → 30 personas over 4 archetypes. So every generator runs on this catalog.
+
+## Fit labels (`03`, run 2026-10-25)
+
+`modcloth: kept 82,790` · `rtr: kept 192,544` → 275,334 fit-labelled reviews and **3,012 claim-eval rows** (target ≥ 200).
+- `gold`: 2,656 support / 356 contradict. Claims: "fits true to size" 2,300 · "runs small" 356 · "runs large" 356. A verifier that always
+  says "support" would score 88%, so `fit_verifier_eval` should be read per class, not as one accuracy.
+- Sources: 183 ModCloth rows, 2,829 RTR rows. Rows are sorted by item id, so the default `--limit 200` is almost all ModCloth.
+- Reviews per row: 8–1,586 (median 20). The eval only reads the BM25 top-5, so long rows are fine.
+- Sizes: `fit_labels.jsonl` 115 MB, `fit_claim_eval.jsonl` 47 MB. Both are too big for git (GitHub's limit is 100 MB, and
+  CONTRIBUTING.md says ~20 MB), so they are git-ignored and go into the Kaggle Dataset with listings/reviews.
 
 **Eyeball check of 20 random listings** (seeded sample, `data/raw/catalog_sample_50_checked.csv`, rows 1–20, checked by hand
 on 2026-10-25): **16 of 20 correct, 4 wrong (20%)**.

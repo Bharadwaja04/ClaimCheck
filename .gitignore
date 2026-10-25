@@ -7,5 +7,8 @@ data/raw/*
 # processed data: only the small FROZEN artefacts are committed (see CONTRIBUTING.md); big files go to Kaggle datasets
 data/processed/listings.jsonl
 data/processed/reviews.jsonl
+# fit files from 03: fit_labels 115 MB (over GitHub's 100 MB limit), fit_claim_eval 47 MB (over the ~20 MB rule) -> Kaggle
+data/processed/fit_labels.jsonl
+data/processed/fit_claim_eval.jsonl
 .ipynb_checkpoints/
 *.egg-info/
