@@ -43,9 +43,71 @@ Because price was below 15%, I ran `02_build_catalog.py` on the full `Amazon_Fas
 Task 2 needs 3,000–5,000 listings and ≥ 5 categories with ≥ 100 listings each. `Amazon_Fashion` misses that even with the
 minimum review count relaxed below the `PLAN.md` §15.2 fallback of 6.
 
-**Proposal (needs lead decision, `PLAN.md` §15.2):** switch to `Clothing_Shoes_and_Jewelry`
-(`meta_Clothing_Shoes_and_Jewelry.jsonl.gz` 4.1 GB, `Clothing_Shoes_and_Jewelry.jsonl.gz` 7.1 GB; same UCSD folders, both
-links checked). Same schema family, so `02`–`06` should run unchanged; re-run `01` on it first to confirm.
+**Decision (2026-10-24, agreed with the lead, `PLAN.md` §15.2):** switch to `Clothing_Shoes_and_Jewelry`. See the next section.
+
+## Clothing_Shoes_and_Jewelry (the category we now use)
+
+| File | Source | Size |
+|---|---|---|
+| `meta_Clothing_Shoes_and_Jewelry.jsonl.gz` | https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_Clothing_Shoes_and_Jewelry.jsonl.gz | 4.1 GB |
+| `Clothing_Shoes_and_Jewelry.jsonl.gz` | https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/review_categories/Clothing_Shoes_and_Jewelry.jsonl.gz | 7.1 GB |
+
+**Schema:** same fields as `Amazon_Fashion`, so no script changes are needed. Parseable price is **54.2%** (vs 8.2%). `features` is 94.9%
+filled (vs 56.0%), and `categories` (Amazon's own category path) is 100% filled here (it was empty in `Amazon_Fashion`).
+
+**Catalog build** (`02_build_catalog.py`, default settings):
+
+| | Value | Task 2 target | OK? |
+|---|---|---|---|
+| pass 1: title + price + category | 513,988 | | |
+| pass 2: ≥ 10 usable reviews | 116,012 | | |
+| listings written (seeded sample, `--max-listings 4000`) | 4,000 | 3,000–5,000 | yes |
+| reviews written | 169,810 | | |
+| reviews per listing | min 10 · median 28 · mean 42.5 · max 100 | median ~15+ | yes |
+| categories with ≥ 100 listings | 9 of 11 (jeans 89, polo 70 below) | ≥ 5 | yes |
+| price | min $0.01 · median $25.99 · 90th pct $50.99 · max $600 | | |
+| brand present | 99.8% (2,626 brands) | | |
+| material found | 90.8% | | |
+| colour found | **16.2%** | | see below |
+
+Category mix: dress 821 · shirt 704 · tshirt 602 · pants 396 · jacket 379 · sweater 326 · shorts 253 · hoodie 232 · skirt 128 · jeans 89 · polo 70.
+
+**Trial runs of `04` and `06`** (on a throwaway copy, not committed): 90 easy, 70 hard, 30 unsatisfiable, 20 vague queries;
+parser recall 1.000 / 0.959 / 1.000; 30 personas over 4 archetypes. So the catalog is big enough for every query kind.
+
+### Issues found (to fix before the freeze)
+
+1. **Non-garments get a clothing category from a word in the title** (`detect_categories` takes the first category word).
+   "Dress shoes", "dress socks", "dress watch", "dress belt", "uniform dress tie clip" become `dress`; "Polo Ralph Lauren … socks" becomes
+   `polo`; "T-Shirt Bra" becomes `tshirt`. A rough title-word scan flags about 350 of 4,000 listings (≈ 9%; 229 of them in `dress`).
+   Effect on the trial queries: 9 of 70 hard queries have a non-garment among their 1–3 correct answers, and 4 have *only* non-garments
+   as correct answers. Personas are affected too.
+2. **Colour is found for only 16.2% of listings.** On Amazon, colour is usually a per-variant option, not part of the parent title.
+   Queries are generated only from colour-tagged listings, so scoring stays consistent (`PLAN.md` §4.3.3). But a listing whose title
+   doesn't name its colour can never be a correct answer to a colour query. That's a limitation to state in the report.
+3. One $0.01 listing (an anklet, filed as `dress`). `04` skips a category for unsatisfiable queries when its cheapest item is under $3.
+
+**Proposed fix for 1 (needs lead OK; `build_listing` in `02` is P2's):** drop listings whose Amazon `categories` path (levels 2–4)
+mentions Shoes, Watches, Jewelry, Accessories, Handbags, Luggage or Wallets. On the current 4,000 listings, this removes 215 of
+the flagged items, plus 135 others under those paths (it also drops costumes). A short title word list (socks, shirt stays, sticky bra,
+watch) catches most of what's left. Because `02` samples 4,000 from 116,012 eligible listings, the catalog stays at 4,000 after
+filtering. This also removes the $0.01 anklet (issue 3).
+
+**Eyeball check of 20 random listings** (seeded sample, `data/raw/catalog_sample_50_checked.csv`, rows 1–20, checked by hand
+on 2026-10-25): **16 of 20 correct, 4 wrong (20%)**.
+
+| Row | Parsed as | Actually | Caught by the proposed filter? |
+|---|---|---|---|
+| 1 | jeans | a pack of belts (path: Men > Accessories > Belts) | yes |
+| 7 | jacket | a chef coat (path: Women > Uniforms, Work & Safety) | no. Borderline: it *is* a work jacket |
+| 13 | dress | fairy wings costume accessory (path: Costumes & Accessories) | yes |
+| 18 | dress | girls' dress shoes (path: Girls > Shoes) | yes |
+
+Rows 21–50 were not marked by hand, but row 34 (kitten-heel pumps parsed as `dress`, path: Women > Shoes) is the same problem, and
+the filter catches it. Uniforms are not filtered on purpose: the 71 listings under "Uniforms, Work & Safety" are mostly real garments
+(bomber jackets, scrubs, lab coats, work shirts). Each listing gets exactly one category, so a set (row 19, blazer + pants suit)
+counts only as `jacket`. Colour comes from the title words, so it is right when the title names the item's colour (row 4: "Black
+Short Sleeve … Top").
 
 ## Raw output
 
@@ -140,4 +202,48 @@ age                               99.5%  {'str': 19898}  e.g. '28'
 body type                         92.5%  {'str': 18491}  e.g. 'hourglass'
 bust size                         90.5%  {'str': 18100}  e.g. '34d'
 weight                            84.2%  {'str': 16844}  e.g. '137lbs'
+```
+
+### meta_Clothing_Shoes_and_Jewelry.jsonl.gz
+
+```
+data/raw/meta_Clothing_Shoes_and_Jewelry.jsonl.gz: 20000 records read
+
+field                        non-null %  types / example
+title                            100.0%  {'str': 20000}  e.g. "BALEAF Women's Long Sleeve Zip Beach Coverup UPF 50+ Sun Protection Hooded Cover"
+average_rating                   100.0%  {'float': 20000}  e.g. '4.2'
+rating_number                    100.0%  {'int': 20000}  e.g. '422'
+categories                       100.0%  {'list': 20000}  e.g. "['Clothing, Shoes & Jewelry', 'Women', 'Clothing', 'Swimsuits & Cover Ups', 'Cov"
+details                          100.0%  {'dict': 20000}  e.g. "{'Department': 'womens', 'Date First Available': 'April 3, 2022'}"
+parent_asin                      100.0%  {'str': 20000}  e.g. 'B09X1MRDN6'
+images                           100.0%  {'list': 20000}  e.g. "[{'thumb': 'https://m.media-amazon.com/images/I/31zPYU+UkVL._AC_SR38,50_.jpg', '"
+store                             99.7%  {'str': 19946, 'NoneType': 54}  e.g. 'BALEAF'
+main_category                     98.6%  {'str': 19712, 'NoneType': 288}  e.g. 'AMAZON FASHION'
+features                          94.9%  {'list': 20000}  e.g. "['90% Polyester, 10% Spandex', 'Zipper closure', 'Machine Wash', 'Long sleeve su"
+price                             54.2%  {'float': 10846, 'NoneType': 9154}  e.g. '31.99'
+description                       52.2%  {'list': 20000}  e.g. "['Unwind, leave your worries behind, and simply relax and enjoy the comfort of t"
+videos                            33.6%  {'list': 20000}  e.g. '[{\'title\': "Women\'s UPF 50+ Front Zip Beach Coverups with Pockets", \'url\': \'http'
+subtitle                           0.0%  {'NoneType': 5, 'str': 3}  e.g. 'Apparel'
+bought_together                    0.0%  {'NoneType': 20000}  e.g. ''
+author                             0.0%  {'NoneType': 8}  e.g. ''
+
+parseable price: 10846/20000 = 54.2%
+```
+
+### Clothing_Shoes_and_Jewelry.jsonl.gz (reviews)
+
+```
+data/raw/Clothing_Shoes_and_Jewelry.jsonl.gz: 20000 records read
+
+field                        non-null %  types / example
+rating                           100.0%  {'float': 20000}  e.g. '3.0'
+title                            100.0%  {'str': 20000}  e.g. 'Arrived Damaged : liquid in hub locker!'
+asin                             100.0%  {'str': 20000}  e.g. 'B096S6LZV4'
+parent_asin                      100.0%  {'str': 20000}  e.g. 'B09NSZ5QMF'
+user_id                          100.0%  {'str': 20000}  e.g. 'AFKZENTNBQ7A7V7UXW5JJI6UGRYQ'
+timestamp                        100.0%  {'int': 20000}  e.g. '1677938767351'
+helpful_vote                     100.0%  {'int': 20000}  e.g. '0'
+verified_purchase                100.0%  {'bool': 20000}  e.g. 'True'
+text                             100.0%  {'str': 20000}  e.g. 'Unfortunately Amazon in their wisdom (cough, cough) decided to ship the snowsuit'
+images                             9.3%  {'list': 20000}  e.g. "[{'small_image_url': 'https://m.media-amazon.com/images/I/710WrjJi+hL._SL256_.jp"
 ```
