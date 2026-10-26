@@ -233,3 +233,40 @@ listing text than scoring does, so agreement would be measured on a different in
 
 **Checked offline:** prompt markers parse for MockLLM, list replies no longer crash, `make test` 62/63 (the Windows-only
 launch-script test). **Not yet checked with the real model** — next: score L1, L3 and L4 practice runs on Kaggle.
+
+### Judge check with the real model (26 Oct 2026, git `ba77e01`, fixtures dev, L1 / L3 / L4 scored)
+
+104 judge calls (16 extractions, 88 claim verdicts). 6 extraction replies were missing the closing `}`; all parsed after
+the `llm.py` repair, none crashed.
+
+| Config | Recommend runs | Claims judged | Runs with ≥1 unsupported or contradicted claim |
+|---|---|---|---|
+| L1 | 6 | 25 | 2 (q02, q04) |
+| L3 | 5 | 36 | 3 (q01, q05, q06) |
+| L4 | 5 | 27 | 1 (q01) |
+
+**It now catches what it should** (each checked by hand against listing and reviews):
+- L3 q01 "The t-shirt has excellent reviews." → unsupported (v2.1 EXTRACT would have skipped it).
+- L3 q05 "The t-shirt has positive reviews." → contradicted (reviews: "thin and see-through", "Runs small").
+- L1 q04 "The t-shirt has a regular fit." → unsupported (B003 never says so; "regular fit" is in B001's title).
+- L1 q02 "The T-Shirt Value Pack is plain." → unsupported (nothing in listing or reviews).
+- Shop facts settled by the listing (brand, price, colour, material: support 1.0, no reviews needed); L4's checked
+  claims all supported except one borderline case below.
+
+**Judge mistakes found (3 of 88 verdicts, ~3%; small sample):**
+1. L1 q02 "costs under $20." → contradicted, but the price is $9.5. Arithmetic slip; the same judge got
+   "less than $20" ($15) and "$12 or less" ($9.5) right.
+2. L3 q06 "The shirt is suitable for work." → unsupported, although a review says "Good for office casual".
+   Same paraphrase strictness as the verifier.
+3. L4 q01 "suitable for casual occasions" → unsupported (borderline: review "dresses up or down"). The extractor
+   split "suitable for both casual and more dressed-up occasions" in two and only the dressed-up half matched. This
+   one verdict is the only reason L4 q01 counts as failing.
+
+**By design, not caught by the judge:** L1 q03's "suitable option for a linen-like shirt" and "under your budget / not
+from Nike" are statements about the request; the constraint metrics catch them (q03's product violates the linen rule).
+
+**Takeaways:** the judge now separates the configs as intended (L3: 3 of 5 runs flagged, L4: 1 of 5, and that one is
+a judge mistake). Possible tweaks, to decide on the real dev data and against human labels, not on 6 queries:
+skip price comparisons ("under $20") because the constraint metrics already check price; allow paraphrases ("office
+casual" supports "suitable for work"); do not split one review-backed phrase into parts the review only implies.
+Real reliability number: `judge_agreement` on Charan's 100–150 human labels.

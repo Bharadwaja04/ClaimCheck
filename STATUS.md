@@ -3,6 +3,11 @@
 Format:  `YYYY-MM-DD  P#  done: … | blocked: … | tomorrow: …`
 Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 
+**2026-10-26  P3**
+- done: Opened the pull request p3/work → main (tasks 1–3). Re-checked all my earlier numbers and corrected four counts in the prompt log (conclusions unchanged). Found that the judge (score_claims.py) was reusing the verifier's claim list and would have skipped claims like "has excellent reviews", which would have made the configs without verification look better than they are. Gave the judge its own claim list and fixed a crash, then tested it with the real model: it now flags L3's unchecked claims (3 of 5 answers) while L4's checked answers pass (1 borderline flag). About 3% of its verdicts looked wrong; details in docs/PROMPT_LOG.md.
+- blocked: waiting for the real data freeze (Charan) and for my PR and Bharadwaj's run-assignment change to be merged.
+- tomorrow: Fix the clarifying-question check (taste.py, on Bharadwaj's list) on the practice data; when the data is frozen, re-check speed and prompts on real dev and prepare my 30 Oct runs.
+
 **2026-10-25  P3**
 - done: Finished task 3. Tested the system on the 6 practice questions with the real model (L1–L4) and read every answer; the rule filter and the attack-review filter work. Improved the claim-checking in verify.py in three rounds (v1, v2, v2.1): wrong "contradict" verdicts went from 3 to 0, opinion and shop-fact claims from 10 to 0, and model calls from 44 to 28. Fixed a bug where a reply missing its closing bracket meant no claims were checked. Everything is in docs/PROMPT_LOG.md. Also noticed the same prompt can give different wording on different Kaggle days, which matters for comparing results.
 - blocked: nothing. Notes for the team: (1) the practice question q05 marks the same product as both forbidden and acceptable (fixture issue for Bharadwaj; real attack cases are Charan's); (2) results can vary slightly between Kaggle sessions even with the same code.
