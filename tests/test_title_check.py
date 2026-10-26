@@ -45,3 +45,16 @@ def test_recheck_reports_changed_categories(tmp_path):
     p.write_text("\n".join(json.dumps(r) for r in rows))
     out = run("--listings", str(p), "-n", "1")
     assert "1 listings change category, 1 would be dropped" in out and "dress -> shirt" in out
+
+
+def test_is_kids_item():
+    from claimcheck.textutil import is_kids_item as k
+    for t in ("Nautica Girls Short Sleeve Fashion Dress", "Baby Girls Romper Dress Set", "Paw Patrol Unisex-Baby Potty Training Pants",
+              "Alpha Industries Big Boys' Nasa MA-1 Bomber Jacket", "Toddler Kids Ugly Christmas Sweaters",
+              "Shock Doctor Compression Shorts Youth"):
+        assert k(t), t
+    for t in ("Women's Oversized Boyfriend Denim Jacket", "Boy Shorts Panty Shapewear", "Baby Blue Cotton Dress for Women",
+              "Dickies Juniors' Solid V-Neck T-Shirt", "Crazy Girls Womens Plain Bodycon Midi Dress",
+              "OCHENTA Men & Boys Lightweight Button Down Hawaiian Shirt", "Red cotton t-shirt"):
+        assert not k(t), t
+    assert k("Plain Tee", department="Girls") and not k("Plain Tee", department="Women")
