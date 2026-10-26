@@ -46,6 +46,7 @@ def test_catalog_filters_and_schema(built):
     assert 100 < len(cat.listings) <= 300
     for l in cat.all_listings():
         assert l.price and l.price > 0 and l.category and "Watch" not in l.title
+        assert "Belt" not in l.title and "Socks" not in l.title    # non-garments with a clothing word (path / title rule)
         assert l.brand == l.brand.lower()
     assert all(len(rs) >= 6 for rs in cat.reviews.values() if rs)
 
