@@ -45,6 +45,19 @@ def sample_listings(path, n, seed):
           f"material found in title: {100 * (1 - miss_mat / len(rows)):.0f}%")
     print("(a low share is not a bug: many titles state no colour. Look for words you SEE in the sample but "
           "that were not parsed.)")
+    changed, gone = [], []
+    for r in rows:
+        new = detect_categories(r["title"])
+        if not new:
+            gone.append(r)
+        elif new[0] != r.get("category"):
+            changed.append((r, new[0]))
+    print(f"\nrecheck with the CURRENT vocabulary: {len(changed)} listings change category, "
+          f"{len(gone)} would be dropped (no category) -> rebuild 02 if > 0")
+    for r, new in changed[:15]:
+        print(f"  {r.get('category')} -> {new}: {r['title'][:80]}")
+    for r in gone[:5]:
+        print(f"  dropped: {r['title'][:80]}")
     cats = Counter(r.get("category") for r in rows)
     print("category mix:", dict(cats.most_common()))
     top = cats.most_common(1)[0]

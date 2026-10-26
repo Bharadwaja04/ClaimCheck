@@ -59,15 +59,21 @@ def parse_price(value) -> float | None:
 CATEGORY_PHRASES = {
     "tshirt": [["t", "shirt"], ["t", "shirts"], ["tshirt"], ["tshirts"], ["tee", "shirt"], ["tee"], ["tees"]],
     "polo": [["polo", "shirt"], ["polo"], ["polos"]],
-    "shirt": [["shirt"], ["shirts"], ["blouse"], ["blouses"], ["button", "down"]],
-    "dress": [["dress"], ["dresses"], ["gown"]],
+    "shirt": [["shirt"], ["shirts"], ["blouse"], ["blouses"], ["button", "down"], ["dress", "shirt"], ["dress", "shirts"]],
+    # "shirt dress", "t-shirt dress" ... are dresses: the longer phrase must beat the shorter "shirt"/"t shirt" match
+    "dress": [["dress"], ["dresses"], ["gown"], ["shirt", "dress"], ["shirt", "dresses"], ["t", "shirt", "dress"],
+              ["tee", "dress"], ["sweater", "dress"], ["sweatshirt", "dress"], ["hoodie", "dress"], ["polo", "dress"],
+              ["jumper", "dress"]],
     "jeans": [["jeans"], ["denim", "pants"]],
-    "pants": [["pants"], ["trousers"], ["chinos"], ["leggings"]],
-    "shorts": [["shorts"]],
+    "pants": [["pants"], ["trousers"], ["chinos"], ["leggings"], ["dress", "pants"], ["dress", "pant"]],
+    "shorts": [["shorts"], ["dress", "shorts"]],
     "skirt": [["skirt"], ["skirts"]],
     "hoodie": [["hoodie"], ["hoodies"], ["sweatshirt"], ["sweatshirts"]],
     "sweater": [["sweater"], ["sweaters"], ["jumper"], ["cardigan"], ["pullover"]],
-    "jacket": [["jacket"], ["jackets"], ["coat"], ["coats"], ["blazer"]],
+    "jacket": [["jacket"], ["jackets"], ["coat"], ["coats"], ["blazer"], ["dress", "jacket"], ["dress", "coat"]],
+    # phrases that contain "dress" but are NOT a clothing type we model: swallowed, no category (listing is dropped)
+    None: [["dress", "shoes"], ["dress", "shoe"], ["dress", "socks"], ["dress", "sock"], ["dress", "boots"],
+           ["dress", "boot"], ["dress", "belt"], ["dress", "watch"], ["dress", "form"], ["dress", "code"]],
 }
 _CAT_FLAT = sorted(((tuple(ph), cat) for cat, phs in CATEGORY_PHRASES.items() for ph in phs),
                    key=lambda x: -len(x[0]))
@@ -81,7 +87,7 @@ def detect_categories(text: str) -> list:
     while i < len(toks):
         for ph, cat in _CAT_FLAT:
             if tuple(toks[i:i + len(ph)]) == ph:
-                if cat not in out:
+                if cat is not None and cat not in out:
                     out.append(cat)
                 i += len(ph)
                 break

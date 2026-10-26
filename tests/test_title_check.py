@@ -26,3 +26,22 @@ def test_raw_meta_mode_reports_dropped_titles(tmp_path):
     out = run("--listings", str(tmp_path / "none.jsonl"), "--meta", str(p))
     assert "kept (category found): 1" in out and "dropped (no category): 1" in out
     assert "no parseable price: 1" in out and "slippers" in out
+
+
+def test_compound_clothing_phrases():
+    from claimcheck.textutil import detect_categories as d
+    assert d("Men's Dress Shirt Slim Fit") == ["shirt"]
+    assert d("Women Dress Pants Stretch") == ["pants"]
+    assert d("Floral Shirt Dress") == ["dress"] and d("T-Shirt Dress Casual") == ["dress"]
+    assert d("Mens Dress Shoes") == []                      # not a modelled type: swallowed, not read as 'dress'
+    assert d("red summer dress") == ["dress"] and d("polo shirt") == ["polo"]
+
+
+def test_recheck_reports_changed_categories(tmp_path):
+    p = tmp_path / "l.jsonl"
+    rows = [{"listing_id": "a", "title": "Mens Dress Shirt", "category": "dress", "price": 20},
+            {"listing_id": "b", "title": "Mens Dress Shoes", "category": "dress", "price": 20},
+            {"listing_id": "c", "title": "Red Dress", "category": "dress", "price": 20}]
+    p.write_text("\n".join(json.dumps(r) for r in rows))
+    out = run("--listings", str(p), "-n", "1")
+    assert "1 listings change category, 1 would be dropped" in out and "dress -> shirt" in out

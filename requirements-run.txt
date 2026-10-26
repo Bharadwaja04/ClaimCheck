@@ -1,9 +1,12 @@
-# Real runs on Kaggle (T4). Install in the notebook; pin whatever versions the notebook resolves and COMMIT them
-# in results/ENV.txt (pip freeze) so all three people run identical versions.
-vllm
-transformers
-bitsandbytes
-accelerate
-sentence-transformers
-numpy
-pandas
+# Real runs on Kaggle (T4). The FULL environment freeze is results/ENV.txt (P3, measured 24 Oct).
+# These are the pins that matter for identical behaviour. Everyone runs the same versions.
+# After installing on Kaggle you MUST run:   pip uninstall -y torchaudio    (otherwise vLLM will not start)
+vllm==0.32.0
+torch==2.13.0
+transformers==5.16.1
+tokenizers==0.23.3
+sentence-transformers==5.7.0
+bitsandbytes==0.50.2
+accelerate==1.14.0
+numpy==2.1.3
+pandas==2.3.3
