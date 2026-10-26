@@ -27,11 +27,16 @@ def build(out: Path, n_listings=420, seed=0):
         pr = rng.random()
         price_field = price if pr < 0.7 else (f"${price}" if pr < 0.85 else None)
         title = f"{brand} Men's {color} {mat} {cat_word} Classic Fit"
+        path = ["Clothing"]
         if i % 40 == 7:
             title = f"{brand} Stainless Steel Watch Band"          # non-clothing: must be filtered out
+        if i % 40 == 13:
+            title, path = f"{brand} {color} Leather Dress Belt", ["Clothing, Shoes & Jewelry", "Men", "Accessories", "Belts"]
+        if i % 40 == 19:
+            title = f"{brand} Men's {color} Dress Socks"           # clothing word, non-garment: dropped by title
         meta.append({"parent_asin": pid, "title": title, "price": price_field, "store": brand,
                      "features": [f"{mat} blend", "Machine washable"], "description": ["Great everyday item."],
-                     "details": {"Brand": brand}, "average_rating": 4.2, "rating_number": 100, "categories": ["Clothing"],
+                     "details": {"Brand": brand}, "average_rating": 4.2, "rating_number": 100, "categories": path,
                      "main_category": "AMAZON FASHION"})
         for k in range(rng.randint(5, 22)):
             revs.append({"parent_asin": pid, "asin": f"{pid}-v{k % 3}", "rating": rng.randint(1, 5),

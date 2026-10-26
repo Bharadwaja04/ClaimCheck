@@ -1,8 +1,10 @@
-"""STEP 2: Amazon Reviews 2023 (Amazon_Fashion) -> data/processed/listings.jsonl + reviews.jsonl.
+"""STEP 2: Amazon Reviews 2023 (Clothing_Shoes_and_Jewelry) -> data/processed/listings.jsonl + reviews.jsonl.
 
     python data_scripts/02_build_catalog.py \
-        --meta data/raw/meta_Amazon_Fashion.jsonl.gz --reviews data/raw/Amazon_Fashion.jsonl.gz \
+        --meta data/raw/meta_Clothing_Shoes_and_Jewelry.jsonl.gz --reviews data/raw/Clothing_Shoes_and_Jewelry.jsonl.gz \
         --out data/processed --max-listings 4000 --min-reviews 10 --max-reviews 100 --seed 0
+
+Amazon_Fashion was tried first and gives only ~920 listings (8% priced); see docs/SCHEMA_NOTES.md. Any category file works.
 
 Download (verify the URLs/names in a browser first - this workspace could not reach these hosts):
   https://mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/meta_categories/meta_Amazon_Fashion.jsonl.gz
@@ -10,7 +12,8 @@ Download (verify the URLs/names in a browser first - this workspace could not re
   (or Hugging Face: McAuley-Lab/Amazon-Reviews-2023, configs raw_meta_Amazon_Fashion / raw_review_Amazon_Fashion)
 
 Passes (streaming, memory-safe):
-  1. meta:    keep clothing listings with a title, a parseable price, and a detectable canonical category
+  1. meta:    keep clothing listings with a title, a parseable price, and a detectable canonical category,
+              minus non-garments that only borrow a clothing word ("dress shoes", "dress watch", "T-Shirt Bra")
   2. reviews: count reviews per parent_asin for those listings
   3. select:  listings with >= min-reviews; seeded random sample of max-listings; then collect their reviews
 Keys: Listing.listing_id = parent_asin (reviews join on parent_asin, NOT asin: asin is a colour/size variant).
@@ -26,6 +29,16 @@ from claimcheck.data_io import write_jsonl
 from claimcheck.schemas import Listing, ReviewPassage
 from claimcheck.textutil import COLOR_VOCAB, MATERIAL_VOCAB, detect_categories, find_vocab, parse_price
 
+# Amazon category path, levels 2-4 (level 1 is the root, e.g. "Clothing, Shoes & Jewelry"). Hand check: 3 of the 4 wrong
+# listings in 20 sat under these paths (belts, costume wings, dress shoes). Cheap to over-drop: ~116k listings are eligible.
+NON_GARMENT_PATH = ("Shoes", "Watches", "Jewelry", "Accessories", "Handbags", "Luggage", "Wallets")
+NON_GARMENT_TITLE = re.compile(r"\b(socks?|stays|bras?|watch(es)?|bracelets?|shoes?|sandals?|sneakers?)\b", re.I)
+
+
+def is_non_garment(m: dict, title: str) -> bool:
+    path = [str(x) for x in (m.get("categories") or [])][1:4]
+    return any(w in p for p in path for w in NON_GARMENT_PATH) or bool(NON_GARMENT_TITLE.search(title))
+
 
 def build_listing(m: dict):
     pid = m.get("parent_asin")
@@ -36,6 +49,8 @@ def build_listing(m: dict):
     cats = detect_categories(title)
     if not cats:
         return None                                     # not a clothing type we model
+    if is_non_garment(m, title):
+        return None                                     # e.g. "dress shoes" -> dress, "Polo Ralph Lauren socks" -> polo
     features = [str(x) for x in (m.get("features") or [])]
     desc = " ".join(str(x) for x in (m.get("description") or []))
     details = m.get("details") if isinstance(m.get("details"), dict) else {}
