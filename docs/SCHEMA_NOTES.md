@@ -108,6 +108,13 @@ polo 79 · jeans 74. Known leftovers: about 6 belts and 1 pair of boots that sit
 on purpose: a "belt" word rule would also drop belted dresses and shorts. The query hand check will catch them if they become a gold answer.
 Two listings are under $3 (leggings $2.00, a shirt $0.67), so `04` will not build unsatisfiable queries for `pants` or `shirt`.
 
+**Rebuilt 2026-10-26 after the lead's category fix** (`textutil.py`: "dress shirt/pants" → shirt/pants, "shirt dress" → dress,
+"dress shoes/socks/belt" → no category; DECISIONS.md). Same command, seed 0: pass 1 / pass 2 = 475,860 / 104,380; 4,000 listings,
+167,885 reviews; median 26 reviews per listing; colour found 14.6%. The seeded sample of 4,000 is drawn from the eligible pool, and the
+pool changed slightly, so the draw changed: only 168 listings are in both versions (2 of them changed category). Category mix: shirt 697 ·
+tshirt 669 · dress 604 · pants 488 · jacket 401 · sweater 300 · shorts 269 · hoodie 269 · skirt 149 · jeans 78 · polo 76. Under $3:
+a $1.58 shirt and $2.99 shorts. `03` (fit files) does not read the catalog, so it was not rerun.
+
 Trial run on the filtered catalog (throwaway copy): `04` → 90 easy / 70 hard / 30 unsat / 20 vague (parser recall 1.000 / 0.986 / 1.000),
 `05` → 27 adversarial (9 per type), `06` → 30 personas over 4 archetypes. So every generator runs on this catalog.
 

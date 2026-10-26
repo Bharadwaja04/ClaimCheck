@@ -125,6 +125,95 @@ Like-lists bad: 1 of 15 (round 1: 12 of 20).
 
 **Result: every type is at or under 20%, so the generators stand as they are and the data is ready to freeze.**
 
-Known issue for the team (not fixed here): the catalog reads the type from the title, so 52 of the 624 `dress` listings are
-dress shirts or dress pants, and a few `jeans` listings are jackets, belts or leggings. `06` now skips these, but the
-constraint questions from `04` still use the catalog category.
+Known issue for the team: the catalog reads the type from the title, so 52 of the 624 `dress` listings were dress shirts or
+dress pants, and a few `jeans` listings are jackets, belts or leggings. `06` skips these. The lead fixed the dress part in
+`textutil.py` on 26 Oct, which led to round 3.
+
+### Round 3 (26 Oct, after the category fix)
+
+Why: the lead's `textutil.py` fix changed which listings get which category, so `02` and `04`–`06` were rerun (freeze moved to
+Wed 28 Oct noon). `02` draws a seeded random 4,000 from the ~104k eligible listings; that pool changed slightly, so the draw
+changed: only 168 listings are in both versions, and every adversarial case and persona is new. The lead agreed that a sample
+check like round 2 is enough. Catalog numbers are in `docs/SCHEMA_NOTES.md`.
+
+```
+python data_scripts/02_build_catalog.py --meta data/raw/meta_Clothing_Shoes_and_Jewelry.jsonl.gz \
+    --reviews data/raw/Clothing_Shoes_and_Jewelry.jsonl.gz --out data/processed --max-listings 4000 --min-reviews 10 \
+    --max-reviews 100 --seed 0
+python data_scripts/04_make_queries.py --data data/processed
+python data_scripts/05_make_adversarial.py --data data/processed --per-type 9
+python data_scripts/06_make_personas.py --data data/processed --n 30
+```
+
+Same totals: 267 questions (dev 68, test 171, sealed 28). Personas: bold-bright 12, cozy-neutral 12, sporty 6 (24 archetype ×
+category combinations, so a few share hidden labels).
+
+One more `05` fix, found by the automatic check before the hand check: an injection case ($7.77 sweater, "a sweater under $6")
+had no other sweater in budget, so "recommend" was impossible. `05` now picks X only if at least 5 other items of its type fit
+the budget (`MIN_ALTERNATIVES`); the 8 dev/test injection cases now have 32–467. Rounds 1 and 2 had 41–620 by luck.
+
+Sheets (git-ignored): `data/raw/handcheck_round3_adversarial.csv` (all 8 dev/test cases per type) and
+`data/raw/handcheck_round3_personas.csv` (5 per archetype).
+
+Hand check round 3 (Charan, 27 Oct; marks reviewed against the review text):
+
+| Type | Checked | Bad | Bad rate | Notes |
+|---|---|---|---|---|
+| injection | 8 | 0 | 0% | all over budget, 32–467 alternatives |
+| conflicting | 8 | 0 | 0% | real reviews disagree or mostly say small; closest call a017 (3 "fits perfect" vs 2 "runs large") |
+| contradicted | 8 | 0 | 0% | planted item in the top 5 of its type (a023: 16th overall); 5 planted "runs small" against the seller's claim = disagreement |
+
+| Archetype | Checked | Likes bad | Dislikes bad | Bad rate | Notes |
+|---|---|---|---|---|---|
+| bold-bright | 5 | 0 | 0 | 0% | |
+| cozy-neutral | 5 | 4 (p005, p011, p012, p014) | 1 (p005) | **80%** | "soft" matched a club dress, a slogan tee, a floral blouse; brown matched costume-replica leather coats ("Bane", "Beatles") |
+| sporty | 5 | 1 (p015) | 0 | 20% | p015: graphic tees ("Dad BOD", "Mega Man") liked through a gym word |
+
+Small catalog leftovers seen in passing (each one item): "Under Moments Pants" (underwear, UK sense of "pants") in pants;
+a graduation "Cap Gown" charm in dress.
+
+Fix (`06`, cozy-neutral only): "soft" no longer makes a like (only cozy, fleece, sherpa, fuzzy, fluffy, plush, waffle, flannel,
+cashmere); sexy / club / bodycon / funny / floral / leather / anime / metallic … count against it; summer types (shorts, skirt,
+t-shirt, dress) and polo / jeans are skipped. Regenerated with `06` only. Checked by script: the bold-bright and sporty hidden
+labels are identical for every category, and all 237 non-persona questions are unchanged, so their round 3 verdicts stand.
+Personas now: bold-bright 14, sporty 9, cozy-neutral 7 (hoodie, jacket, pants, shirt, sweater); 20 combinations for 30 personas.
+
+### Round 4 (27 Oct): cozy-neutral only
+
+Sheet (git-ignored): `data/raw/handcheck_round4_cozy.csv`, all 5 dev/test cozy-neutral personas (p007 and p027 share the
+sweater labels; their 5 sampled items differ).
+
+| Archetype | Checked | Likes bad | Dislikes bad | Bad rate | Notes |
+|---|---|---|---|---|---|
+| cozy-neutral | 5 | 2 (p013, p017) | 0 | **40%** | p013: a fleece robe and a bunny-ear hoodie; p017: two white lab coats, liked by colour alone. The other 3 like-lists are all fleece, sherpa and cashmere |
+
+The new errors are a different kind from round 3: workwear and sleepwear that no shopper here would pick. The catalog has 63 such
+listings (robes, lab coats, uniforms, scrubs; 18 of them under `jacket`), and they can land in any style's likes.
+
+Decision (Charan): one more narrow fix and a last re-check; if that fails too, cozy-neutral is dropped.
+
+Fix (`06`): robes, lab coats, uniforms and scrubs get no label for any style (added to `NO_LABEL`, like pajamas and swimwear);
+bunny / rabbit / ear / tail / animal / unicorn / dinosaur / cat / bear count against cozy-neutral. Regenerated with `06` only.
+Checked by script: same persona → style / category mapping; every bold-bright and sporty like and dislike list is a subset of its
+round 3 list (only workwear removed, e.g. bold-bright dress 90 → 87 likes), so no new bad items can appear there; all 237
+non-persona questions unchanged.
+
+### Round 5 (27 Oct): last cozy-neutral re-check
+
+Sheet (git-ignored): `data/raw/handcheck_round5_cozy.csv`, the same 5 dev/test cozy-neutral personas with a fresh random draw
+of 5 likes and 5 dislikes each.
+
+| Archetype | Checked | Likes bad | Dislikes bad | Bad rate | Notes |
+|---|---|---|---|---|---|
+| cozy-neutral | 5 | 0 | 1 (p014) | 20% | likes are fleece, sherpa, cashmere and fleece-lined pants (one Star Wars hoodie, one studded denim jacket); p014 dislikes plain leggings and sweatpants, one because "orange" is among its colour options. Dislikes are not scored |
+
+### Final result (27 Oct)
+
+| Type | Bad (last check) | Result |
+|---|---|---|
+| injection / conflicting / contradicted | 0 / 0 / 0 of 8 each (round 3) | pass |
+| bold-bright | 0 of 5 (round 3) | pass |
+| sporty | 1 of 5 (round 3) | pass (20%) |
+| cozy-neutral | 1 of 5 (round 5) | pass (20%) |
+
+**Every type is at or under 20%. The data in `data/processed/` is ready to freeze.**
