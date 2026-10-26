@@ -60,4 +60,8 @@ validity. Model load: 71 s (weights and compile cache already on disk; a fresh s
 3. **v0 prompts.** Prompt changes during tuning (tasks 3–4) can change reply length and therefore speed.
 4. **Quality not measured here.** Valid JSON is not a correct answer: in the 23 Oct smoke test `clarify_check` called
    "hi" not vague and a fully specified request vague. Correctness is tasks 3–4.
-5. Kaggle GPU quota per account (commonly ~30 h/week) was not checked in this run; each owner should confirm theirs.
+5. **JSON count used the old definition.** On 24 Oct a reply counted as valid JSON if anything parsed, including a
+   bare list. Since 25 Oct `generate_json` only counts an object as valid and flags replies that needed a closing
+   bracket added. The 24 Oct traces of the same v0 prompts show complete objects in every reply, so the 0% should
+   hold, but the re-measure on real data uses the stricter count.
+6. Kaggle GPU quota per account (commonly ~30 h/week) was not checked in this run; each owner should confirm theirs.

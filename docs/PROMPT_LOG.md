@@ -26,13 +26,15 @@ How runs are inspected: `CLAIMCHECK_TRACE=<file>` saves every prompt and raw mod
 3. **Shop facts checked against reviews.** "The polo shirt is from GAP.", "Uniqlo produces the t-shirt.",
    "…a good price point of $9.5" → always insufficient: brand and price live in the listing, not in reviews.
    One wasted model call each.
-4. **Too many claims.** q01: 10 claims extracted, `extract_claims` keeps the first 6, so 4 were never checked
-   (including "can be dressed up or down", which a review supports).
+4. **Too many claims.** `extract_claims` keeps the first 6. Extracted per query: 10, 7, 6, 4, 8, so 7 claims were
+   never checked (q01: 4, q02: 1, q06: 2), including q01's "suitable for more dressed-up occasions", which a review
+   supports. *(Corrected 26 Oct: first logged as 4, counting q01 only.)*
 5. **Confidence carries no information.** Every verdict was 0.8 (0.9 once), or 0.0 for insufficient.
 
 Baseline counts (L4, 28 verified claims): support 18 · contradict 5 · insufficient 5.
-Of the 5 contradicts, 3 are wrong (problem 1) and 2 were verdicts on opinions. 7 of the 28 claims were opinions,
-statements about reviews, or shop facts that reviews cannot check.
+Of the 5 contradicts, 3 are wrong (problem 1) and 2 were verdicts on opinions. 10 of the 28 claims were opinions,
+statements about reviews, or shop facts that reviews cannot check: 4 opinions/review statements, 3 brand/price, and 3
+material claims ("made from cotton" ×3). *(Corrected 26 Oct: first logged as 7; the material claims were missed.)*
 
 ### What changed
 
@@ -52,13 +54,13 @@ statements about reviews, or shop facts that reviews cannot check.
 | "minimal and black" (only "minimal" backed) | contradict | not extracted (colour is a shop fact) |
 | Wrong "contradict" verdicts | 3 | **0** (the one contradict, "runs true to size" vs review "Runs small", is correct) |
 | "best fit for the shopper's request" | extracted → support | **not extracted** |
-| opinion / review-statement / shop-fact claims extracted | 7 of 28 | **1 of 14** ("fits the shopper's request perfectly" → insufficient, dropped) |
-| q01 claims extracted / checked | 10 / 6 | 3 / 3 |
+| opinion / review-statement / shop-fact claims extracted | 10 of 28 | **2 of 14** ("fits the shopper's request perfectly", "It is a good price point." → both insufficient, dropped) |
+| claims extracted / checked (all queries) | 35 / 28 (7 dropped) | 14 / 14 |
 | "The t-shirt is durable." (must stay) | support | **support** (0.9) |
 | q05 "thin and see-through" (must stay) | support | **support** (0.9) |
 | Verdict counts (support / contradict / insufficient) | 18 / 5 / 5 | 10 / 1 / 3 |
 | Confidence values seen | 0.0, 0.8, 0.9 | 0.0, 0.6, 0.9 (now varies) |
-| Actions correct (q01–q06) | 4 of 6 | 4 of 6 (unchanged; same products chosen) |
+| Actions correct (q01–q06) | 5 of 6 | 5 of 6 (unchanged; same products chosen) |
 | Valid JSON | 44 / 44 | 30 / 30 |
 | LLM calls for the 6 queries | 44 | 30 (fewer claims to verify) |
 
@@ -104,12 +106,12 @@ Claims are compared with the answer text of the same run (answers vary between s
 |---|---|---|
 | Claims not stated in the answer ("runs true to size" in q02/q05) | 2 | **0** (q06's "fits true to size" is in that run's answer) |
 | q01 look/style claims extracted | no | **yes** ("suitable for both casual and more dressed-up occasions") |
-| Opinion / review-statement / shop-fact claims extracted | 1 of 14 | 2 of 12 ("worth the investment", "good price point of $9.5") |
+| Opinion / review-statement / shop-fact claims extracted | 2 of 14 | 2 of 12 ("worth the investment", "good price point of $9.5") |
 | Chatter after JSON in EXTRACT replies | 1 | 0 |
 | **EXTRACT replies with broken JSON (closing `}` missing)** | 0 of 5 | **4 of 5** |
 | Claims actually verified | 14 | **2** (only q04) |
 | Final answers with no checked claims (title, brand, price only) | 0 of 5 | **4 of 5** |
-| Actions correct (q01–q06) | 4 of 6 | 4 of 6 |
+| Actions correct (q01–q06) | 5 of 6 | 5 of 6 |
 | LLM calls for the 6 queries | 30 | 18 |
 
 **What went wrong:** in 4 of 5 EXTRACT replies the model stopped right after the closing `]`, e.g.
@@ -146,11 +148,11 @@ success, because a list is valid JSON. The real failure rate for structured repl
 | Final answers with no checked claims | 4 of 5 | **0 of 5** |
 | Claims not stated in the same run's answer | 0 | **0** |
 | Look/style claims found in q01 | yes | **yes** ("suitable for both casual and more dressed-up occasions" → support 0.9) |
-| Opinion / review-statement / shop-fact claims | 2 of 12 | **0 of 12** |
+| Opinion / review-statement / shop-fact claims | 2 of 12 | **0 of 12** pure ones; 2 mixed claims carry a colour or material part ("plain black t-shirt without any logo", "made of soft cotton") |
 | Wrong "contradict" verdicts | (none verified) | **0** (no contradicts at all) |
 | "durable" and "thin and see-through" supported when extracted | — | **yes / yes** (0.6 / 0.9) |
 | Verdict counts (support / contradict / insufficient) | 2 / 0 / 0 | 10 / 0 / 2 |
-| Actions correct (q01–q06) | 4 of 6 | 4 of 6 |
+| Actions correct (q01–q06) | 5 of 6 | 5 of 6 |
 | LLM calls for the 6 queries | 18 | 28 |
 
 ### Remaining issues (carried to task 4, real dev data)
@@ -191,8 +193,9 @@ Code change in `llm.py` (all prompts benefit):
 | | v0 | v2.1 |
 |---|---|---|
 | Wrong "contradict" verdicts | 3 | 0 |
-| Opinion / review-statement / shop-fact claims | 7 of 28 | 0 of 12 |
-| Claims invented or dropped by the 6-claim limit | 4 dropped | 0 |
+| Opinion / review-statement / shop-fact claims | 10 of 28 | 0 of 12 pure (2 mixed) |
+| Claims dropped by the 6-claim limit | 7 | 0 |
+| Actions correct (action = expected) | 5 of 6 (q04 needs O) | 5 of 6 |
 | Answers whose final text keeps checked claims | 5 of 5 | 5 of 5 |
 | LLM calls for 6 queries | 44 | 28 |
 
