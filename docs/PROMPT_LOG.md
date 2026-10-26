@@ -270,3 +270,68 @@ a judge mistake). Possible tweaks, to decide on the real dev data and against hu
 skip price comparisons ("under $20") because the constraint metrics already check price; allow paraphrases ("office
 casual" supports "suitable for work"); do not split one review-backed phrase into parts the review only implies.
 Real reliability number: `judge_agreement` on Charan's 100–150 human labels.
+
+---
+
+## 2026-10-27 · First check on real dev data (unfrozen, `dev_check`)
+
+**Data:** Charan's Kaggle dataset `maramcharanteja/claimcheck-data` before the freeze (dataset hash "unfrozen"), dev split
+only (68 questions; test and sealed not opened). Configs L3 and L4, dense retriever, git `d4ae839`, then the judge on
+both. Development run only: not an official result.
+
+**Health:** 68/68 questions finished in both configs, no crashes. 15 of 52 EXTRACT replies (29%) and 0 of 383 other
+replies were missing the closing `}`; all parsed after the `llm.py` repair (without it they would be failures).
+
+| | L3 (no verifier) | L4 (verifier) |
+|---|---|---|
+| Recommend / abstain | 52 / 16 | 42 / 26 |
+| LLM calls per question | 1.8 | 4.6 |
+| Judge: recommend answers with ≥1 unsupported/contradicted claim | **45 of 52 (87%)** | **20 of 42 (48%)** |
+| Judge verdicts (supported / unsupported / contradicted) | 204 / 79 / 25 | 169 / 28 / 7 |
+
+Same product in all 42 queries where both recommend. The verifier roughly halves flagged answers (H3 direction), and
+turns 10 L3 recommendations into abstentions (H3's cost side). Whether those 10 abstentions are right needs the gold
+labels; most are constraint and taste questions, so most are probably wrong (over-abstaining).
+
+**Problems found (reading the traces):**
+1. **Judge checks FACT claims against reviews.** Brand and material claims printed by the code from the listing were
+   judged contradicted because a review disagreed: "The shirt is from Liquid Blue brand." (review: "bootleg tees"),
+   "The jacket is Black Leather." / "…Real Lambskin." (review: "completely fake leather"), "The brand is BABEGO."
+   (review: "the shirt I received was … a YITAN brand t-shirt"). PLAN §6 settles FACT claims by the listing, so these
+   are judge errors that fail L4 for text the system took from the listing.
+2. **Both extractors still let opinions through on real answers.** Verifier: 26 of 143 claims look like opinions
+   ("provides good value for the money", "receives high praise for its quality"), 23 judged support and kept in the
+   answer. Judge: "is a stylish option", "is a great gift for the holidays", "is a reliable option", "brings joy" →
+   unsupported, failing the answer.
+3. **Verifier still extracts shop facts, which drives abstentions.** 20 of 143 claims look like listing facts
+   ("made of 100% cotton", "made in the USA or imported", "rated 4.5"), 15 → insufficient. In c0014 and c0098 every
+   claim was a shop fact, so nothing was supported and L4 abstained.
+4. **"Reviewers disagree ⇒ contradict" bites on real reviews.** With 10–100 reviews per product, fit claims ("It
+   fits well") nearly always meet a "runs small" review and become contradict (c0009, c0077, c0080).
+
+**Speed on real dev (`--speed`, L4, 104 calls):** mean 1.14 s/call (median 0.63 s); `select_listing` 3.61 s with
+5,154-character prompts (fixtures: 1.83 s, 1,351 chars). JSON: 0 failures, 8 of 104 replies parsed only after the
+bracket repair (7.7%, all EXTRACT).
+
+**Next (must land before Charan's official L4 run, Wed 28 Oct noon, PLAN §15.4):** judge FACT claims from the
+listing only; stronger opinion and shop-fact rules in both extraction prompts; re-run this check and compare.
+Problem 4 is a labelling rule shared with the human labels, so it is raised with the team rather than changed alone.
+
+### Task 5 · verifier sanity check on ModCloth / RentTheRunway fit labels (26 Oct 2026, run in the same dev_check)
+
+`python -m claimcheck.eval.fit_verifier_eval --data-dir <claimcheck-data> --llm vllm --limit 200` with VERIFY v1:
+
+| Gold label → verifier | support | contradict | insufficient | total |
+|---|---|---|---|---|
+| support | 123 | 25 | 17 | 165 |
+| contradict | 5 | 29 | 1 | 35 |
+
+- Accuracy 0.76 overall, 0.84 when the verifier decides; "insufficient" 9%.
+- **Not broken:** recall is 75% on support and 83% on contradict; balanced accuracy 79% against 50% for a verifier
+  that cannot tell them apart.
+- **Careful with the headline number:** the set is 83% "support", so a verifier that always says support would score
+  0.825 accuracy. Report balanced accuracy or per-class recall, not plain accuracy.
+- Main error: 25 of 165 true "fits" claims judged contradict (15%), the same pattern as problem 4 above (one
+  disagreeing review turns a claim into contradict). The labels are noisy by construction (a review need not repeat
+  its own fit label), so this is a sanity check, not the verifier's quality number (that is judge agreement on
+  human labels).

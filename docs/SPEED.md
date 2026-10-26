@@ -37,6 +37,13 @@ validity. Model load: 71 s (weights and compile cache already on disk; a fresh s
 **Reading:** call time follows the length of the *reply*, not the prompt. Short-verdict tasks (`tool_search`,
 `verify_claim`) take ~0.4 s; tasks that write prose (`select_listing`, `extract_claims`, `tradeoff`) take 1.5–1.8 s.
 
+## Re-measured on real dev data (27 Oct 2026, unfrozen Charan dataset, L4, 104 calls)
+
+**Mean 1.14 s/call (median 0.63 s, max 4.28 s).** `select_listing` is the slowest: 3.61 s on 5,154-character prompts
+(1.83 s on the fixtures). `verify_claim` 0.61 s, `extract_claims` 0.94 s, `tool_search` 0.38 s. L4: 5.7 s per question.
+JSON: 0 of 104 replies unreadable; 8 (7.7%) needed the missing `}` added (all EXTRACT). Model load 74 s.
+The extrapolation below still holds: 1.14 s/call × ~42,000 calls ≈ 13 GPU-hours.
+
 ## Does the study fit? (extrapolation, PLAN section 8)
 
 `GPU time = calls/query x queries x s/call`
