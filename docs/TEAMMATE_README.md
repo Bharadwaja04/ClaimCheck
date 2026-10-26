@@ -19,6 +19,8 @@ At the end we can say: this piece helped by this much, that one didn't help.
 | **Job 2: Data** | Gets the shopping data, builds the questions we test on, and checks answers by hand |
 | **Job 3: AI parts** | Makes the AI pieces (review search, fact check, ...) work with the real model and improves them |
 
+**Separately, each of you also runs a share of the 21 versions of the helper** (the tests). Narsing runs the plain base version (L0), Charan runs base plus the search tool (L1), Bharadwaj runs base plus search plus the budget/colour filter (L2), and so on up the ladder. Your exact list: `python -m claimcheck.assign p2` (or p1, p3), or open `assignments.json`. Nobody can run an official test before the data is locked on Tue 27 Oct, so until then everyone does their build job above.
+
 Bharadwaj is Job 1. Charan and Narsing take Jobs 2 and 3: Bharadwaj tells you which. Your full instructions are in the `TASKS` folder.
 
 ## Dates
