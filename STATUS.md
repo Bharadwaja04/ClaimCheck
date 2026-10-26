@@ -8,6 +8,8 @@ Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 - blocked: waiting for the real data freeze (Charan) and for my PR and Bharadwaj's run-assignment change to be merged.
 - tomorrow: Fix the clarifying-question check (taste.py, on Bharadwaj's list) on the practice data; when the data is frozen, re-check speed and prompts on real dev and prepare my 30 Oct runs.
 
+2026-10-26  P2  done: 04–06 on the CSJ catalog (267 questions); hand check in 2 rounds, fixed 05 conflicting + 06 persona rules, dropped minimal-dark (docs/HANDCHECK.md) | blocked: P1 OK on 3 archetypes and on the "dress shirt → dress" category issue | tomorrow: freeze (07), Kaggle upload, slug in README
+
 **2026-10-25  P3**
 - done: Finished task 3. Tested the system on the 6 practice questions with the real model (L1–L4) and read every answer; the rule filter and the attack-review filter work. Improved the claim-checking in verify.py in three rounds (v1, v2, v2.1): wrong "contradict" verdicts went from 3 to 0, opinion and shop-fact claims from 10 to 0, and model calls from 44 to 28. Fixed a bug where a reply missing its closing bracket meant no claims were checked. Everything is in docs/PROMPT_LOG.md. Also noticed the same prompt can give different wording on different Kaggle days, which matters for comparing results.
 - blocked: nothing. Notes for the team: (1) the practice question q05 marks the same product as both forbidden and acceptable (fixture issue for Bharadwaj; real attack cases are Charan's); (2) results can vary slightly between Kaggle sessions even with the same code.

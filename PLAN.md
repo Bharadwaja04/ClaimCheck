@@ -228,9 +228,9 @@ then replaces *their* v0 with something better, behind the same function signatu
 schema without a PR that all three approve** — that is the only way parallel work stays mergeable.
 
 **Compute split** (who *runs* which configs on Kaggle; balanced by estimated LLM calls per run; `assignments.json`):
-P1 → `L0 L1 L2 L3 L8 F-C F-BM25 F-R S-R S-M S-O` · P2 → `L5 F-V F-A S-RV F-X` · P3 → `L4 L6 L7 F-M F-O`.
+The ladder goes round-robin by rung, so each person runs a *level* of the study: **L0 (plain model) → P3 (Narsing) · L1 (+ search tool) → P2 (Charan) · L2 (+ constraint filter) → P1 (Bharadwaj)**, then L3 → P3, L4 → P2, L5 → P1, L6 → P3, L7 → P2, L8 → P1. The other configs are placed to even out the load: P1 → `L2 L5 L8 F-V F-X S-RV` · P2 → `L1 L4 L7 F-R F-O S-R F-BM25` · P3 → `L0 L3 L6 F-C F-A F-M S-M S-O` (about 68 / 69 / 70 call-units). **Running a config is separate from building its code:** everyone runs the same pipeline; building roles stay P1 pipeline, P2 data, P3 AI components. Nobody can run an official config before the data freeze (Tue 27 Oct) and the real model working, so until then everyone is on their build job.
 `make run OWNER=p1 SPLIT=dev TIER=1 LLM=vllm` runs *your* configs. Runs are resumable — rerun the same command after a
-Kaggle crash. For 30 Oct only tier 1 on `dev` is needed (P1: L0–L3, P3: L4).
+Kaggle crash. For 30 Oct only tier 1 on `dev` is needed (P3: L0 and L3, P2: L1 and L4, P1: L2). That is about 16 call-units on 60 dev queries: small, so it is cheap to rerun.
 
 **Compute estimate [UNMEASURED — measure first].** Rough LLM calls/run: L0 1 · L1 2 · L2 2 · L3 2 · L4 ~9 · L5 ~11 ·
 L6 ~13 · L7 ~15 · L8 ~17 (aspects are cached per listing, so amortised). Whole study ≈ 200 "call-units" × ~210 queries +
@@ -249,7 +249,7 @@ concurrent requests — a P1 task), not cutting the grid.
 | **Sun 25** | harness on real catalog; throughput plan | `03` fit labels; `04` queries | tune verify/aspects prompts on catalog; compute estimate to team | compute estimate known |
 | **Mon 26** | add concurrency if estimate is too high | `05` adversarial, `06` personas; hand-check 10 per adversarial type | verifier on `fit_claim_eval` (`fit_verifier_eval.py`) | **hand-checks done** |
 | **Tue 27** | review samples, then **tell P2 to freeze** | `07_freeze.py` → commit `FROZEN.json` | — | **DATA FROZEN** |
-| **Wed 28** | run L0–L3 on dev (`make run`) | start `make_label_sheet` after first scored runs; label | run L4 on dev | tier-1 runs done |
+| **Wed 28** | run own tier-1 configs on dev (`make run`: L2) | run own tier-1 configs on dev (L1, L4); then `make_label_sheet` and label | run own tier-1 configs on dev (L0, L3) | tier-1 runs done |
 | **Thu 29** | `score_claims`, `aggregate` → first table; failure analysis; write mid-report | label claims (target 60 of 150 now) | read failures: where does V abstain wrongly? | results table |
 | **Fri 30** | **submit mid-report + repo link** | — | — | **MID-SUBMISSION** |
 | 31 Oct–2 Nov | tier-2 harness on `test`; dependencies final | label rest of claims + retrieval sheet | aspects, taste, occasion, tradeoff to final quality; `retrieval_eval` BM25 vs dense | components v1 |

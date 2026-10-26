@@ -7,9 +7,11 @@ a persona = a style archetype + a category + hidden like/dislike listing sets co
 The shopper's first message is vague about taste; the second message reveals taste INDIRECTLY (never says "I like
 listing X"). Hidden labels live in personas.jsonl and are used ONLY by metrics.taste_accuracy.
 Archetype rules are deliberately simple; P2 should eyeball 5 personas per archetype and tighten the rules.
+Tightened after the 26 Oct hand check (docs/HANDCHECK.md): 12 of 20 like-lists were bad; minimal-dark was dropped.
 """
 import argparse
 import random
+import re
 from collections import Counter, defaultdict
 
 from common import sys  # noqa: F401
@@ -20,22 +22,34 @@ from claimcheck.textutil import tokenize
 CAT_WORD = {"tshirt": "t-shirt", "polo": "polo shirt", "shirt": "shirt", "dress": "dress", "jeans": "jeans",
             "pants": "pants", "shorts": "shorts", "skirt": "skirt", "hoodie": "hoodie", "sweater": "sweater",
             "jacket": "jacket"}
+# "minimal-dark" (work; dark, no logos or prints) was dropped after the hand check: likes need a dark colour, colour is known
+# for only 14% of listings, and what was left were mostly band / slogan tees, costumes and formal wear (5 of 5 bad).
 ARCH = {
-    "minimal-dark": dict(like_colors={"black", "charcoal", "navy", "grey", "gray"}, like_words=set(),
-                         dislike_words={"graphic", "print", "printed", "logo", "floral", "pattern"},
-                         dislike_colors={"yellow", "orange", "pink", "red"}, occasion="work",
-                         reveal="I like simple, minimal pieces in dark colours, nothing with logos or prints"),
     "bold-bright": dict(like_colors={"red", "yellow", "orange", "pink", "purple", "teal"},
                         like_words={"print", "printed", "graphic", "floral", "pattern"},
-                        dislike_words=set(), dislike_colors={"black", "grey", "gray", "charcoal", "beige"},
+                        dislike_words={"work", "office", "business", "suit", "suits", "uniform"},
+                        dislike_colors={"black", "grey", "gray", "charcoal", "beige"},
                         occasion="a party", reveal="I want something that stands out, bright colours and fun prints"),
     "cozy-neutral": dict(like_colors={"beige", "cream", "brown", "tan", "white", "ivory"}, like_words={"soft", "cozy", "fleece"},
-                         dislike_words={"graphic", "print", "logo", "neon"}, dislike_colors={"red", "orange", "purple"},
+                         dislike_words={"graphic", "print", "logo", "neon", "sequin", "sequins", "party", "prom", "rhinestone",
+                                        "rhinestones", "pearl", "pearls", "beaded", "ruffle", "ruffles", "lolita", "formal",
+                                        "gown", "gowns", "bridesmaid", "bride", "wedding", "evening", "tutu", "tulle"},
+                         dislike_colors={"red", "orange", "purple"},
                          occasion="everyday", reveal="I like soft, warm, neutral tones, nothing flashy"),
-    "sporty": dict(like_colors=set(), like_words={"sport", "performance", "athletic", "stretch", "quick", "moisture"},
-                   dislike_words={"floral", "lace", "satin", "velvet"}, dislike_colors=set(), occasion="the gym",
+    # "stretch" / "quick" matched ruffle tops, maternity dresses and leopard maxis, so only clear gym words count
+    "sporty": dict(like_colors=set(), like_words={"sport", "sports", "performance", "athletic", "moisture", "wicking", "workout",
+                                                  "gym", "running", "training", "compression", "yoga", "jogger", "joggers"},
+                   dislike_words={"floral", "lace", "satin", "velvet", "ruffle", "ruffled", "maxi", "christmas", "ugly",
+                                  "tweed", "blazer"},
+                   dislike_colors=set(), occasion="the gym", skip_cats={"dress", "sweater", "jeans"},
                    reveal="I need something that moves with me, athletic and breathable"),
 }
+# Kids' items, sleepwear, swimwear, underwear and costumes were liked by adult shoppers; so were items filed under the wrong
+# type ("Dress Pants" -> dress, "Jeans Jacket" -> jeans, belts). They get no label either way.
+NO_LABEL = re.compile(r"\b(baby|babies|toddlers?|kids?|girls?|boys?|youth|infants?|newborns?|juniors?|pajamas?|pyjamas?|pjs|"
+                      r"nightgowns?|nightshirts?|sleepwear|lounge|swim\w*|bikinis?|tankinis?|trunks|panties|underwear|"
+                      r"underpants|shapewear|lingerie|costumes?|cosplay|halloween|maternity|belts?|"
+                      r"dress (pants|trousers|shirts?)|jeans? (jackets?|leggings|shorts|overalls))\b", re.I)
 
 
 def labels(arch, group):
@@ -62,7 +76,7 @@ def main():
     ls = load_catalog(a.data).all_listings()
     by_cat = defaultdict(list)
     for l in ls:
-        if l.category in CAT_WORD:
+        if l.category in CAT_WORD and not NO_LABEL.search(l.title):
             by_cat[l.category].append(l)
     cats = [c for c, v in by_cat.items() if len(v) >= 15]
     personas, queries = [], []
@@ -71,6 +85,8 @@ def main():
     combos = []
     for name, arch in ARCH.items():
         for c in cats:
+            if c in arch.get("skip_cats", ()):
+                continue
             likes, dis = labels(arch, by_cat[c])
             if len(likes) >= 3 and len(dis) >= 2:
                 combos.append((name, c, likes, dis))
