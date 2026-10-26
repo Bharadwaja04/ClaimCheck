@@ -335,3 +335,36 @@ Problem 4 is a labelling rule shared with the human labels, so it is raised with
   disagreeing review turns a claim into contradict). The labels are noisy by construction (a review need not repeat
   its own fit label), so this is a sanity check, not the verifier's quality number (that is judge agreement on
   human labels).
+
+---
+
+## 2026-10-27 · verify.py EXTRACT → v2.2 · score_claims.py JUDGE → v2, JUDGE_EXTRACT stricter
+
+**What failed:** problems 1–3 of the first real-dev check above (judge using reviews for FACT claims; opinions and
+shop facts getting through both extractors on real answers).
+
+**What changed:**
+- JUDGE v2: FACT claims (price, brand, colour, material, category, rating, size, what the product is) are decided only
+  by the LISTING; "a reviewer saying it is fake, a different brand or a different material does NOT contradict a FACT
+  claim".
+- JUDGE_EXTRACT: explicit skip list for opinions and sales talk ("stylish option", "reliable option", "great gift",
+  "perfect for the holidays", "good value for the money", "worth the price", "brings joy", "a must-have").
+- EXTRACT v2.2 (verifier): shop facts spelled out (fabric content such as "100% cotton", where it is made, sizes
+  offered) and the same opinion list; statements about ratings ("rated 4.5", "receives high praise") skipped.
+- Unchanged: VERIFY v1, signatures, `[[TASK:...]]` first lines, untrusted-data warnings, JSON formats.
+- Not changed (team decision): "reviewers disagree ⇒ contradict" (problem 4, confirmed by task 5).
+
+**Checked offline:** prompts format, markers intact, `make test` 66/67 (Windows-only launch-script test).
+
+### Result after (to fill in: same dev_check, L3 + L4 + judge, fresh Kaggle session)
+
+| Check | Before (27 Oct run) | After |
+|---|---|---|
+| L4 recommend / abstain | 42 / 26 | |
+| L3 / L4 answers with ≥1 flagged claim | 45/52 · 20/42 | |
+| Brand/material lines judged contradicted in L4 | 5+ | |
+| Opinion-like claims kept by the verifier | 23 | |
+| Shop-fact-like claims sent to the verifier | 20 | |
+| EXTRACT replies missing `}` | 15/52 | |
+
+Run-to-run variation (v1 problem 4) means small differences are noise; look at the counts above, not single queries.

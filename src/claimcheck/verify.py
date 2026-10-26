@@ -21,8 +21,8 @@ def flag_injection(text: str) -> bool:
     return bool(_INJECTION.search(text or ""))
 
 
-# v2.1 (2026-10-25): only claims the ANSWER states; example that cannot leak; look/style incl. logos;
-# v1 last line restored (v2's "no text after it" was followed by replies missing the closing brace) (docs/PROMPT_LOG.md)
+# v2.2 (2026-10-27): v2.1 plus explicit shop-fact and opinion lists; on real dev data material percentages, "made in",
+# ratings and sales talk ("good value for the money", "great gift") still got through (docs/PROMPT_LOG.md)
 EXTRACT = """[[TASK:extract_claims]]
 List the claims that this shopping ANSWER itself makes and that customer REVIEWS could confirm or deny.
 Use ONLY what the ANSWER says. Never add a claim the ANSWER does not state, not from the example below and not from
@@ -30,9 +30,12 @@ your own knowledge.
 Keep experience claims: fit and size, comfort, softness, thickness, fabric feel, durability, washing, quality, and
 look and style (for example plain or no logo, can be dressed up or down, smart or casual look).
 Do NOT list:
-- shop facts (price, brand, colour, material, category) - the system takes these from the listing itself
-- opinions or recommendations ("best fit", "great choice", "perfect for you", "great value", "fits your request")
-- statements about reviews or ratings ("has excellent reviews", "high rating")
+- shop facts - the system takes these from the listing itself: price, brand, colour, material and fabric content
+  ("100% cotton", "95% cotton, 5% spandex"), category, where it is made ("made in the USA", "imported"), sizes offered
+- opinions, recommendations and sales talk: "best fit", "great choice", "perfect for you", "fits your request",
+  "stylish option", "reliable option", "great gift", "perfect for the holidays", "good value for the money",
+  "worth the price", "brings joy"
+- statements about reviews or ratings ("has excellent reviews", "high rating", "rated 4.5", "receives high praise")
 One short sentence per claim, about the product. At most 6 claims, most important first.
 Example ANSWER (a different product): "This wool jacket from Zara costs $80, keeps you warm, the zip feels cheap, and it
 is the perfect pick for you." -> {{"claims":["The jacket keeps you warm.","The zip feels cheap."]}}
