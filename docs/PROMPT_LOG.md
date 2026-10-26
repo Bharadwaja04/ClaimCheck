@@ -204,3 +204,32 @@ real dev data (task 4) and measure against human labels.
 
 **Limit:** 6 practice queries only show whether the obvious failures are fixed. Real tuning follows on the frozen
 dev data (task 4).
+
+---
+
+## 2026-10-26 · eval/score_claims.py · judge gets its own claim extraction (+ crash fix)
+
+**What failed:** found while auditing task 3. The judge (`score_claims.py`) called `verify.extract_claims`, so the
+v2.1 EXTRACT prompt, written for the verifier, also decided what the judge checks. v2.1 skips shop facts and claims
+about reviews, so the judge would never check them. Those claims appear mostly in the free-text answers of L0–L3
+(e.g. L3 q01: "…within your budget and has excellent reviews"), while L4+ print brand and price from the listing. The
+baselines would look more honest than they are and the measured effect of verification (H2, H3) would shrink. No
+official scoring had run yet. Also: a judge reply that parsed as a list crashed `judge_run`
+(`AttributeError: 'list' object has no attribute 'get'`), and `judge_agreement.py` showed the judge a shorter
+listing text than scoring does, so agreement would be measured on a different input.
+
+**What changed:**
+- New `JUDGE_EXTRACT` prompt in `score_claims.py` (first line `[[TASK:extract_claims]]`): every checkable claim about
+  the product (shop facts incl. category and rating, experience claims, claims about reviews), one property per claim;
+  skips pure opinions and statements about the shopper's request ("within your budget", "not from Nike"), which the
+  judge cannot check without the query and which the constraint metrics already score. Limit 12 claims (was 6).
+  The verifier keeps its own v2.1 EXTRACT.
+- `JUDGE` verdict wording aligned with VERIFY v1 ("Silence is NEVER contradict", partial support = insufficient); FACT
+  claims now also cover category and rating.
+- Listing text shown to the judge adds category and rating; `listing_text()` is shared with `judge_agreement.py`.
+- Non-dict judge replies no longer crash (both files).
+- Not changed (needs all three, PLAN §15): an unreadable judge reply still counts as "unsupported". Proposal: record
+  it as `judge_error` and report the count instead of charging it to the system.
+
+**Checked offline:** prompt markers parse for MockLLM, list replies no longer crash, `make test` 62/63 (the Windows-only
+launch-script test). **Not yet checked with the real model** — next: score L1, L3 and L4 practice runs on Kaggle.
