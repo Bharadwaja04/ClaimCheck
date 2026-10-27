@@ -1,8 +1,11 @@
 import json
 import shutil
 import subprocess
+import sys
 import datetime as dt
 from pathlib import Path
+
+import pytest
 
 from claimcheck import progress
 from claimcheck.eval import harness
@@ -137,6 +140,7 @@ def _git_out(cwd, *a):
     return subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 
+@pytest.mark.skipif(sys.platform == "win32" or shutil.which("bash") is None, reason="launch.sh needs bash (Linux/macOS)")
 def test_launch_script_pushes_main_and_each_persons_branch(tmp_path):
     import os
     work = tmp_path / "work"
