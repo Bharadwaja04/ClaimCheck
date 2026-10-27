@@ -1,0 +1,12 @@
+{
+  "config": "L0",
+  "split": "dev",
+  "owner": "p3",
+  "llm": "vllm",
+  "git_sha": "f64404b",
+  "dataset_hash": "1864cbd28f01c87d",
+  "retriever": "dense",
+  "retriever_override": null,
+  "n_queries_split": 68,
+  "finished_at": "2026-10-27T16:52:20"
+}
