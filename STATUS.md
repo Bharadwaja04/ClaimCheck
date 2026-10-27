@@ -3,6 +3,11 @@
 Format:  `YYYY-MM-DD  P#  done: … | blocked: … | tomorrow: …`
 Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 
+**2026-10-27  P3**
+- done: Tested the AI parts on Charan's real dev data for the first time (68 questions, L3 and L4): no crashes, about 1.1 s per model call, and the claim checker roughly halves answers with unproven sentences (judge: 87% → 48%). Verifier sanity check on the ModCloth/RTR fit labels (task 5): 75% right on "fits" and 83% on "doesn't fit" (balanced 79%; chance would be 50%). Fixed what the real data showed in three rounds (v2.2 prompts, then v2.3 code that sorts claims): the judge no longer fails brand/material lines copied from the listing, and opinions and shop facts no longer get checked against reviews. Prepared the Kaggle notebook for my official L0 + L3 runs on the frozen data.
+- blocked: nothing. For the team: "reviewers disagree means contradict" makes many true fit claims fail on real products (also seen in the fit-label check); worth deciding together.
+- tomorrow: Run L0 + L3 on the frozen dev data and push the results (due 29 Oct); confirm v2.3 on Kaggle before Charan's L4 run.
+
 **2026-10-26  P3**
 - done: Opened the pull request p3/work → main (tasks 1–3). Re-checked all my earlier numbers and corrected four counts in the prompt log (conclusions unchanged). Found that the judge (score_claims.py) was reusing the verifier's claim list and would have skipped claims like "has excellent reviews", which would have made the configs without verification look better than they are. Gave the judge its own claim list and fixed a crash, then tested it with the real model: it now flags L3's unchecked claims (3 of 5 answers) while L4's checked answers pass (1 borderline flag). About 3% of its verdicts looked wrong; details in docs/PROMPT_LOG.md.
 - blocked: waiting for the real data freeze (Charan) and for my PR and Bharadwaj's run-assignment change to be merged.

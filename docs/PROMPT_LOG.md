@@ -356,15 +356,66 @@ shop facts getting through both extractors on real answers).
 
 **Checked offline:** prompts format, markers intact, `make test` 66/67 (Windows-only launch-script test).
 
-### Result after (to fill in: same dev_check, L3 + L4 + judge, fresh Kaggle session)
+### Result after (27 Oct 2026, git `278a717`, same dev_check, fresh Kaggle session)
 
-| Check | Before (27 Oct run) | After |
+| Check | Before (v2.1 / judge v1) | After (v2.2 / judge v2) |
 |---|---|---|
-| L4 recommend / abstain | 42 / 26 | |
-| L3 / L4 answers with ≥1 flagged claim | 45/52 · 20/42 | |
-| Brand/material lines judged contradicted in L4 | 5+ | |
-| Opinion-like claims kept by the verifier | 23 | |
-| Shop-fact-like claims sent to the verifier | 20 | |
-| EXTRACT replies missing `}` | 15/52 | |
+| L4 recommend / abstain | 42 / 26 | 43 / 25 |
+| L3 / L4 answers with ≥1 flagged claim | 45/52 · 20/42 | 41/52 · 18/43 |
+| Fact claims (brand/material) judged contradicted in L4 | 5 | 2 |
+| Judge flags on opinion-like claims (L3 · L4) | 24 · 11 | 20 · 9 |
+| Opinion-like claims the verifier kept | 23 | 20 |
+| Shop-fact-like claims sent to the verifier | 20 | 23 |
+| EXTRACT replies missing `}` | 15/52 | 14/52 |
+| Crashes | 0 | 0 |
+
+**Reading:** small gains only. The judge fact rule helped (5 → 2), but the 7B model mostly ignores the longer skip
+lists: claims listed word for word in the prompt still come out ("The dress is made of 100% cotton.", "It is made in
+the USA or imported.", "They are a great gift for the holidays.", "It offers great value for money."). Of the 9 L4
+abstentions that L3 answered, 4 (c0014, c0098, c0009, p005) are driven by shop-fact claims that come back
+insufficient. Prompt wording has reached its limit here.
+
+**Next (v2.3, proposed):** filter in code after extraction, the same way for every run: in `verify.extract_claims`
+drop shop facts, opinions and statements about reviews; in `score_claims.judge_claims` drop opinions only (the judge
+must still check facts and review statements). Deterministic, testable offline, signatures unchanged.
 
 Run-to-run variation (v1 problem 4) means small differences are noise; look at the counts above, not single queries.
+
+---
+
+## 2026-10-27 · v2.3 · claim filter in code (`verify.claim_kind`)
+
+**What failed:** v2.2's prompt lists were mostly ignored by the 7B model (see the v2.2 table).
+
+**What changed (code, not prompts):**
+- `verify.claim_kind(text)` sorts a claim into `opinion` (sales talk, statements about the shopper's request),
+  `reviews` (about reviews or ratings), `fact` (shop facts the listing settles: fabric content, "made in", price,
+  brand, rating, colour-only claims) or `experience`. Regex patterns, tuned on all 704 claims (171 verifier, 533
+  judge) extracted in the two real-dev runs of 26/27 Oct.
+- `extract_claims` (verifier) keeps only `experience` claims, then applies the 6-claim limit.
+- `score_claims.judge_claims` drops only `opinion` claims; the judge still checks shop facts and review statements.
+- Prompts unchanged (EXTRACT v2.2, JUDGE v2); signatures unchanged.
+
+**Checked offline on the saved real-dev claims:**
+- Verifier claims: 89 experience · 29 opinion · 25 reviews · 28 fact. Hand-read every dropped claim; kept-as-experience
+  examples: "These shorts fit great.", "It is made from hypoallergenic, light, and warm alpaca wool." (mixed claims with
+  an experience word stay). Dropped: "It is made of 100% cotton for comfort." (fabric percentage wins), "It fits your
+  budget.", "Multiple reviews praise their fit.", "The shirt is from GAP.".
+- Known limits: occasion claims like "perfect for the gym" count as opinion; "The sweater provides excellent warmth and
+  is a great alternative to cashmere." is dropped whole although half of it is experience.
+- Estimated effect, re-applying the filter to the 27 Oct L4 run (same verdicts, same policy): L4 recommend/abstain
+  43/25 → 45/23 (c0014, c0098, p021 no longer abstain; c0076 now abstains because its only supported claim was the
+  review statement "Some customers have reported issues with sizing and fit."). Judge, opinion claims removed: flagged
+  answers L3 41/52 → 37/52, L4 18/43 → 15/43. The real run can differ: filtering before the 6-claim limit leaves room
+  for more experience claims.
+- `make test` 66/67 (Windows-only launch-script test).
+
+### Result after (to fill in from the next dev_check)
+
+| Check | v2.2 (27 Oct) | v2.3 |
+|---|---|---|
+| L4 recommend / abstain | 43 / 25 | |
+| L3 / L4 answers with ≥1 flagged claim | 41/52 · 18/43 | |
+| Verifier claims that are opinion / reviews / fact | 20+ / 25 / 23 | |
+| Judge flags on opinion-like claims (L3 · L4) | 20 · 9 | |
+| Crashes | 0 | |

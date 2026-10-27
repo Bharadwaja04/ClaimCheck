@@ -20,7 +20,7 @@ from pathlib import Path
 from ..bm25 import BM25
 from ..data_io import load_catalog, read_jsonl
 from ..llm import make_llm
-from ..verify import flag_injection
+from ..verify import claim_kind, flag_injection
 
 # The judge extracts its own claims. It must NOT reuse verify.EXTRACT: that prompt (v2.1) skips shop facts and claims
 # about reviews because the verifier only sees reviews, which would let free-text baselines (L0-L3) pass unchecked.
@@ -83,7 +83,9 @@ def judge_claims(judge, answer: str) -> list:
         return []
     data = judge.generate_json(JUDGE_EXTRACT.format(answer=answer))
     claims = data.get("claims", []) if isinstance(data, dict) else data if isinstance(data, list) else []
-    return [c.strip() for c in claims if isinstance(c, str) and c.strip()][:MAX_JUDGED_CLAIMS]
+    claims = [c.strip() for c in claims if isinstance(c, str) and c.strip()]
+    # the judge still checks shop facts and statements about reviews; only opinions and request talk are dropped
+    return [c for c in claims if claim_kind(c) != "opinion"][:MAX_JUDGED_CLAIMS]
 
 
 def judge_run(judge, cat, run: dict, k: int = 5) -> list:
