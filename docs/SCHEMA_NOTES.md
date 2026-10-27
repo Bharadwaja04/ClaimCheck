@@ -108,6 +108,26 @@ polo 79 · jeans 74. Known leftovers: about 6 belts and 1 pair of boots that sit
 on purpose: a "belt" word rule would also drop belted dresses and shorts. The query hand check will catch them if they become a gold answer.
 Two listings are under $3 (leggings $2.00, a shirt $0.67), so `04` will not build unsatisfiable queries for `pants` or `shirt`.
 
+**Rebuilt 2026-10-26 after the lead's category fix** (`textutil.py`: "dress shirt/pants" → shirt/pants, "shirt dress" → dress,
+"dress shoes/socks/belt" → no category; DECISIONS.md). Same command, seed 0: pass 1 / pass 2 = 475,860 / 104,380; 4,000 listings,
+167,885 reviews; median 26 reviews per listing; colour found 14.6%. The seeded sample of 4,000 is drawn from the eligible pool, and the
+pool changed slightly, so the draw changed: only 168 listings are in both versions (2 of them changed category). Category mix: shirt 697 ·
+tshirt 669 · dress 604 · pants 488 · jacket 401 · sweater 300 · shorts 269 · hoodie 269 · skirt 149 · jeans 78 · polo 76. Under $3:
+a $1.58 shirt and $2.99 shorts. `03` (fit files) does not read the catalog, so it was not rerun.
+
+**Rebuilt 2026-10-27: adults' everyday clothes only** (root-cause check in `docs/HANDCHECK.md`, round 6). In that catalog 14% of
+listings were kids' items (Amazon department Girls 229 / Baby 132 / Boys 119, plus kids' words in titles) and 8% sleepwear,
+swimwear, underwear, costumes, workwear or maternity wear; they were the only correct answers to 15 hard questions. `02` now drops
+kids' items (`textutil.is_kids_item` on the title plus the Amazon department, `categories[1]`) and non-daywear by title words
+(`NON_DAYWEAR_TITLE`; "halloween" on its own is kept, it also names ordinary Halloween-print clothes). Pass 1 drops: kids 62,654,
+non-garment 31,416, non-daywear 28,420; 384,786 listings left, 81,462 with ≥ 10 reviews. 4,000 listings, 174,277 reviews, median 28
+reviews per listing, colour found 13.8%. Category mix: shirt 780 · tshirt 700 · dress 535 · jacket 450 · pants 445 · sweater 318 ·
+hoodie 244 · shorts 218 · skirt 138 · polo 91 · jeans 81. Under $3: three t-shirts ($1.99–$2.99).
+
+The sample of 4,000 is now **stable**: the listings with the lowest `sha256(seed:parent_asin)` are kept, so a later filter change
+only replaces the listings it removes. Checked: adding scrub tops, chef coats, safety wear, sleep pants, boxer briefs and nursing
+tops to the filter replaced 31 listings and kept the other 3,969 (with the old random shuffle only 168 of 4,000 survived a change).
+
 Trial run on the filtered catalog (throwaway copy): `04` → 90 easy / 70 hard / 30 unsat / 20 vague (parser recall 1.000 / 0.986 / 1.000),
 `05` → 27 adversarial (9 per type), `06` → 30 personas over 4 archetypes. So every generator runs on this catalog.
 
@@ -275,3 +295,10 @@ verified_purchase                100.0%  {'bool': 20000}  e.g. 'True'
 text                             100.0%  {'str': 20000}  e.g. 'Unfortunately Amazon in their wisdom (cough, cough) decided to ship the snowsuit'
 images                             9.3%  {'list': 20000}  e.g. "[{'small_image_url': 'https://m.media-amazon.com/images/I/710WrjJi+hL._SL256_.jp"
 ```
+
+**Rebuilt 2026-10-27 (round 7): no two-type titles.** `02` also drops titles that name two of our types (except T-shirt + shirt)
+or a type we do not model (jumpsuit, romper, overalls, poncho, vest, scarf, belt, set / outfit / 2-piece, tracksuit, sweatsuit,
+bodysuit): their category was a guess ("Men's Dress Vest" → dress). Pass 1 drops: kids 62,654, two types 61,262, non-garment
+31,416, non-daywear 28,420; 323,524 left, 64,562 with ≥ 10 reviews. 4,000 listings, 175,039 reviews, median 28 per listing, colour
+found 14.3%. Category mix: tshirt 837 · shirt 823 · dress 580 · pants 501 · jacket 424 · sweater 231 · shorts 223 · skirt 140 ·
+hoodie 120 · jeans 78 · polo 43. Under $3: one $0.99 dress. Stable sampling kept 3,151 listings and replaced 849.

@@ -8,6 +8,8 @@ The shopper's first message is vague about taste; the second message reveals tas
 listing X"). Hidden labels live in personas.jsonl and are used ONLY by metrics.taste_accuracy.
 Archetype rules are deliberately simple; P2 should eyeball 5 personas per archetype and tighten the rules.
 Tightened after the 26 Oct hand check (docs/HANDCHECK.md): 12 of 20 like-lists were bad; minimal-dark was dropped.
+Round 3 (27 Oct): cozy-neutral 4 of 5 bad, so its like words and categories were narrowed. Round 4: robes, lab coats,
+uniforms and scrubs get no label; novelty-animal words count against cozy-neutral.
 """
 import argparse
 import random
@@ -30,11 +32,18 @@ ARCH = {
                         dislike_words={"work", "office", "business", "suit", "suits", "uniform"},
                         dislike_colors={"black", "grey", "gray", "charcoal", "beige"},
                         occasion="a party", reveal="I want something that stands out, bright colours and fun prints"),
-    "cozy-neutral": dict(like_colors={"beige", "cream", "brown", "tan", "white", "ivory"}, like_words={"soft", "cozy", "fleece"},
+    # "soft" is in almost every product text (club dresses, slogan tees matched it), so only clearly cozy words count;
+    # summer types are skipped: their few likes came from the colour alone (white tour tees, beach dresses)
+    "cozy-neutral": dict(like_colors={"beige", "cream", "brown", "tan", "white", "ivory"},
+                         like_words={"cozy", "fleece", "sherpa", "fuzzy", "fluffy", "plush", "waffle", "flannel", "cashmere"},
                          dislike_words={"graphic", "print", "logo", "neon", "sequin", "sequins", "party", "prom", "rhinestone",
                                         "rhinestones", "pearl", "pearls", "beaded", "ruffle", "ruffles", "lolita", "formal",
-                                        "gown", "gowns", "bridesmaid", "bride", "wedding", "evening", "tutu", "tulle"},
+                                        "gown", "gowns", "bridesmaid", "bride", "wedding", "evening", "tutu", "tulle", "sexy",
+                                        "club", "bodycon", "cutout", "funny", "novelty", "floral", "leather", "anime", "cartoon",
+                                        "3d", "metallic", "shiny", "glitter", "bunny", "rabbit", "ear", "ears", "tail", "animal",
+                                        "unicorn", "dinosaur", "cat", "bear"},
                          dislike_colors={"red", "orange", "purple"},
+                         skip_cats={"shorts", "skirt", "tshirt", "dress", "polo", "jeans"},
                          occasion="everyday", reveal="I like soft, warm, neutral tones, nothing flashy"),
     # "stretch" / "quick" matched ruffle tops, maternity dresses and leopard maxis, so only clear gym words count
     "sporty": dict(like_colors=set(), like_words={"sport", "sports", "performance", "athletic", "moisture", "wicking", "workout",
@@ -44,12 +53,12 @@ ARCH = {
                    dislike_colors=set(), occasion="the gym", skip_cats={"dress", "sweater", "jeans"},
                    reveal="I need something that moves with me, athletic and breathable"),
 }
-# Kids' items, sleepwear, swimwear, underwear and costumes were liked by adult shoppers; so were items filed under the wrong
-# type ("Dress Pants" -> dress, "Jeans Jacket" -> jeans, belts). They get no label either way.
+# Kids' items, sleepwear, swimwear, underwear, costumes and workwear (robes, lab coats, uniforms, scrubs; round 4) were liked by
+# adult shoppers; so were items filed under the wrong type ("Dress Pants" -> dress, "Jeans Jacket" -> jeans, belts). No label.
 NO_LABEL = re.compile(r"\b(baby|babies|toddlers?|kids?|girls?|boys?|youth|infants?|newborns?|juniors?|pajamas?|pyjamas?|pjs|"
-                      r"nightgowns?|nightshirts?|sleepwear|lounge|swim\w*|bikinis?|tankinis?|trunks|panties|underwear|"
-                      r"underpants|shapewear|lingerie|costumes?|cosplay|halloween|maternity|belts?|"
-                      r"dress (pants|trousers|shirts?)|jeans? (jackets?|leggings|shorts|overalls))\b", re.I)
+                      r"nightgowns?|nightshirts?|sleepwear|lounge|robes?|bathrobes?|swim\w*|bikinis?|tankinis?|trunks|panties|"
+                      r"underwear|underpants|shapewear|lingerie|costumes?|cosplay|halloween|maternity|belts?|lab coats?|"
+                      r"uniforms?|scrubs|dress (pants|trousers|shirts?)|jeans? (jackets?|leggings|shorts|overalls))\b", re.I)
 
 
 def labels(arch, group):

@@ -3,6 +3,8 @@
 Format:  `YYYY-MM-DD  P#  done: … | blocked: … | tomorrow: …`
 Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 
+2026-10-27  P2  done: rebuilt 02, 04–06 after the category fix; hand check rounds 3–5 passed (fixed an injection case with no in-budget alternative, narrowed cozy-neutral) | blocked: freeze go from P1 (Wed 28 noon) | tomorrow: freeze (07), new Kaggle version with FROZEN.json, slug in README, start L1 + L4 on dev
+
 **2026-10-26  P3**
 - done: Opened the pull request p3/work → main (tasks 1–3). Re-checked all my earlier numbers and corrected four counts in the prompt log (conclusions unchanged). Found that the judge (score_claims.py) was reusing the verifier's claim list and would have skipped claims like "has excellent reviews", which would have made the configs without verification look better than they are. Gave the judge its own claim list and fixed a crash, then tested it with the real model: it now flags L3's unchecked claims (3 of 5 answers) while L4's checked answers pass (1 borderline flag). About 3% of its verdicts looked wrong; details in docs/PROMPT_LOG.md.
 - blocked: waiting for the real data freeze (Charan) and for my PR and Bharadwaj's run-assignment change to be merged.
