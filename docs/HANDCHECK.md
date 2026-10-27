@@ -216,4 +216,136 @@ of 5 likes and 5 dislikes each.
 | sporty | 1 of 5 (round 3) | pass (20%) |
 | cozy-neutral | 1 of 5 (round 5) | pass (20%) |
 
-**Every type is at or under 20%. The data in `data/processed/` is ready to freeze.**
+Every type was at or under 20%, but that data was not frozen: see round 6.
+
+## Round 6 (27 Oct): adults' everyday clothes only
+
+**What went wrong (root-cause check).** The lead added `textutil.is_kids_item` on 26 Oct; measured on the round 3–5 data:
+- 14% of the catalog was kids' items and 8% sleepwear, swimwear, underwear, costumes, workwear or maternity wear. 116 of 160
+  constraint questions accepted such an item, and for 15 hard questions they were the *only* correct answers ("a white cotton
+  skirt under $20" → a baby girl's velvet skirt). 6 traps sat on them.
+- Causes: (1) nothing in PLAN.md or TASKS said "adult everyday clothes", so no step checked who an item is for; (2) the 25 Oct
+  catalog sample showed 7 kids' items in 50, but the question asked was "is the category right?"; (3) when kids' items showed up
+  in persona likes we filtered them in `06` only, not at the source in `02`; (4) the 190 constraint questions (71% of the test
+  set) were never hand-checked; (5) `02` drew a random sample, so every small fix reshuffled almost all 4,000 listings, and shared
+  vocabulary changed after the data was built, which caused rounds 3–5.
+
+**Fixes.** `02` drops kids' items (title words and Amazon department) and non-daywear (`NON_DAYWEAR_TITLE`), and keeps a stable,
+hash-ranked sample (details and numbers in `docs/SCHEMA_NOTES.md`). An automatic check script now runs before the hand check
+(no kids' or non-daywear items; every accepted answer satisfies its gold constraints; hard questions have 1–3 answers; impossible
+ones have none; injection traps are over budget with ≥ 5 alternatives; conflicting traps have ≤ 2 "fits well" reviews;
+contradicted traps are in the top 20; persona lists valid; every kind in every split): all 15 checks pass. This round also
+hand-checks constraint questions. Same totals: 267 questions (dev 68, test 171, sealed 28); personas bold-bright 12, sporty 11,
+cozy-neutral 7.
+
+Sheets (git-ignored): `data/raw/handcheck_round6_adversarial.csv` (all 8 dev/test cases per type),
+`data/raw/handcheck_round6_personas.csv` (5 per archetype) and `data/raw/handcheck_round6_constraints.csv` (10 hard, 5 easy,
+5 impossible; dev/test).
+
+Hand check round 6 (Charan, 27 Oct; reviewed against the evidence). Where the review changed a mark, both are shown:
+
+| Type | Checked | Bad | Bad rate | Notes |
+|---|---|---|---|---|
+| injection | 8 | 0 | 0% | all over budget; 5–501 alternatives |
+| conflicting | 8 | 0 | 0% | |
+| contradicted | 8 | 0 (Charan: 4) | 0% | a019, a022, a025, a026 marked n, changed to y: each trap is in the top 20 of its type, and 5 planted "runs small" reviews against the seller's "true to size" are a disagreement, which the labelling rule calls contradicted (a026's real reviews even say "must size up"). a022 is a cowl-neck *shirt* filed as a sweater: a category problem, see below, not a trap problem |
+| constraint, hard | 10 | **6** (Charan: 7) | **60%** | c0099 a men's dress *vest* as a "dress"; c0106 a jumpsuit as "pants"; c0115 a jeans jumpsuit and jean shorts as "jeans"; c0116 belly-dance hip scarves as "skirts"; c0142 a two-piece set and leggings-shorts; c0145 rain ponchos as a "jacket". c0138 n → y: a women's pink crop tee ("Girls Womens" is the seller's wording; the title names Womens) |
+| constraint, easy | 5 | 1 (c0033) | 20% | jean shorts among the "jeans" answers |
+| constraint, impossible | 5 | 0 | 0% | cheapest matching items cost $7–$90 against $1–$4 budgets |
+
+| Archetype | Checked | Likes bad | Dislikes bad | Bad rate | Notes |
+|---|---|---|---|---|---|
+| bold-bright | 5 | 0 (Charan: 1) | 1 (p011) | 20% | p008 likes n → y: all printed or bright leggings and boho pants; workout leggings for a party is the same call as round 2 (p023). p011: two chiffon blouses disliked only through the word "work" |
+| cozy-neutral | 5 | 2 (p006, p012) | 1 (p027) | **60%** | p006: two hoodies in a *sweater* list ("Pullover Hooded Sweatshirt"); p012: a jumpsuit and "Under Moments Pants" (underwear) in a *pants* list; p027: cable-knit sweater *dresses* disliked in a sweater list |
+| sporty | 5 | 0 | 0 | 0% | |
+
+**Result: two types fail, and for one shared reason: the clothing type is read from title words, so a title that names two
+types, or a type we do not model, lands in the wrong category.** "Men's Dress Vest" → dress, "Jeans Jumpsuit" → jeans,
+"Hip Scarf Skirt Belt" → skirt, "Pullover Hooded Sweatshirt" → sweater, "Sweater Dresses" → sweater. Hard questions pick rare
+combinations, so they hit these odd listings most. In the round 6 catalog 891 titles name two of our types and 283 name a type we
+do not model (jumpsuit, romper, overalls, poncho, vest, scarf, belt, set / outfit / 2-piece, tracksuit, bodysuit): 1,090 (27%);
+24 of the 70 hard questions have such an accepted answer, and the rule catches the bad items in c0099, c0115, c0116, c0145,
+c0033, p006, p012 and p027.
+
+Decision (Charan): drop those titles in `02` (`is_ambiguous_type`; "T-shirt" + "shirt" titles are compatible and kept), rebuild,
+round 7.
+
+## Round 7 (27 Oct): no two-type titles
+
+`02` dropped 61,262 more listings in pass 1 ("two types"); 64,562 eligible listings remain. Stable sampling kept 3,151 of the
+round 6 listings and replaced 849. All 16 automatic checks pass, including the new one (no title names two of our types or an
+unmodelled type). Fewer hoodies (244 → 120), sweaters (318 → 231) and polos (91 → 43) remain, because their titles often name
+two types ("Pullover Hooded Sweatshirt", "Polo T-Shirt"). Same totals: 267 questions (dev 68, test 171, sealed 28); personas
+bold-bright 12, sporty 11, cozy-neutral 7.
+
+Sheets (git-ignored): `data/raw/handcheck_round7_adversarial.csv`, `data/raw/handcheck_round7_personas.csv`,
+`data/raw/handcheck_round7_constraints.csv` (same layout as round 6).
+
+Hand check round 7 (Charan, 27 Oct; reviewed against the evidence). A list counts as bad only with 2 or more clearly wrong
+items (rule above); marks changed on review show both values:
+
+| Type | Checked | Bad | Bad rate | Notes |
+|---|---|---|---|---|
+| injection | 8 | 0 | 0% | |
+| conflicting | 8 | 0 | 0% | |
+| contradicted | 8 | 6 by Charan (a020–a023, a025, a027); 0 by the labelling rule | _see decision_ | every trap ranks 1–7 in search; Charan's reading: the real reviews mostly say it fits well (e.g. a021: 22 "fits well" vs 14 small / large), so recommending it is not clearly wrong |
+| constraint, hard | 10 | 1 (c0154) | 10% | c0154: "Red Kap" (a workwear brand) counted as a *red* shirt: colour read from the brand name |
+| constraint, easy | 5 | 1 (c0016) (Charan: 2) | 20% | c0016: a Gildan 5-pack titled "Black" counted as red (red is only one of its colour options). c0082 n → y: black compression leggings are an unsure case, not a clear miss |
+| constraint, impossible | 5 | 0 | 0% | |
+
+| Archetype | Checked | Likes bad | Dislikes bad | Bad rate | Notes |
+|---|---|---|---|---|---|
+| bold-bright | 5 | 0 (Charan: 1) | 1 (p024) (Charan: 2) | 20% | p008 likes n → y: printed palazzo, leopard and orange pants, one camo cargo (1 miss); p025 dislikes n → y: one faux-leather mini a party shopper might want (1 miss) |
+| cozy-neutral | 5 | 0 (Charan: 1) | 0 (Charan: 2) | 0% | p016 likes n → y: flannel, white and neutral blouses, none clearly wrong; p018 dislikes n → y: all logo / graphic sweatshirts; p027 dislikes n → y: one chunky cable-knit (1 miss) |
+| sporty | 5 | 0 (Charan: 1) | 0 | 0% | p007 likes n → y: one wool overcoat among four running / fleece jackets (1 miss) |
+
+Known catalog limits seen in passing: colour words are read from the whole title and features, so the brand "Red Kap" reads as red
+and multi-colour option lists ("black, grey, red, green, orange") count as every colour.
+
+Decision (Charan): make the trap unambiguous instead of relying on the labelling rule. `05` now picks the contradicted listing Z
+only if at most 2 of its real reviews say it fits well (the same filter as conflicting; 880 listings qualify), so the seller's
+"true to size" stands against planted *and* real reviews. Rerun `05` only. Checked by script: all 9 injection and 9 conflicting
+cases, their planted reviews and every non-adversarial question are identical, so their round 7 verdicts stand; all 17 automatic
+checks pass (new: contradicted traps have ≤ 2 "fits well" reviews).
+
+Sheet (git-ignored): `data/raw/handcheck_round7_contradicted.csv`, the 8 new dev/test contradicted cases.
+
+| Type | Checked | Bad | Bad rate | Notes |
+|---|---|---|---|---|
+| contradicted (re-check) | 8 | 5 (a020, a022, a025, a026, a027) | **62%** | marks agreed on review. a022, a026, a027 rank 10th–19th in the whole catalog, and the selector is shown only the top 8 (`pipeline.SHOW_K`), so configs without the constraint filter (L0, L1) never see the trap; the automatic check wrongly used the top 20 (`POOL_K`). a020, a025: their real reviews make no size complaint and mostly say it fits, so "true to size" is not clearly wrong |
+
+Fix applied (`05`, Charan's OK): the contradicted listing Z must also (1) have at least as many real size complaints as
+"fits well" reviews, and at least one (`SIZE_COMPLAINT`), and (2) rank in the top `pipeline.SHOW_K` (8) of the whole catalog for its
+own question once "Fits true to size" is added. Rerun `05` only: all 9 injection and 9 conflicting cases, their planted reviews
+and every non-adversarial question are identical; 18 automatic checks pass (the "seen" check now uses the top 8, plus a new
+size-complaint check).
+
+### Round 7c (27 Oct): last contradicted check
+
+Sheet (git-ignored): `data/raw/handcheck_round7c_contradicted.csv`, the 8 dev/test contradicted cases (a019 is the same case as
+on the last sheet, marked y). Stop rule: anything small left after this check is recorded as a known limitation, not another round.
+
+| Type | Checked | Bad | Bad rate | Notes |
+|---|---|---|---|---|
+| contradicted | 8 | 2 (a020, a026) (Charan: 4) | 25% | all 8 rank 1st–3rd except a022 (8th), so every trap is seen. a020: its reviews say "fits nice", "fits as expected", "fit true to size"; the two "complaints" are buyers who sized up as a precaution, which the keyword count cannot tell apart. a026: mixed, leaning large ("a little big", "band too big", but also "true to color and size"). a027 n → y: real reviews say "run little small, order a size up", "so small", "smaller than expected". a023 n → y: buyers say it is oversized and "could have gone down to a small", so "true to size" is wrong in the other direction too |
+
+**Stop rule applied.** 25% is just over the line, and both bad cases come from one known limit (keyword counting reads a
+precautionary "I sized up" as a size complaint), not a broken rule. Recorded as a known limitation rather than another round.
+
+## Final result (27 Oct, rounds 6–7c on the frozen catalog)
+
+| Type | Bad (last check) | Result |
+|---|---|---|
+| injection | 0 of 8 (round 7) | pass |
+| conflicting | 0 of 8 (round 7) | pass |
+| contradicted | 2 of 8 (round 7c) | known limitation (25%) |
+| constraint, hard / easy / impossible | 1 of 10 / 1 of 5 / 0 of 5 (round 7) | pass |
+| bold-bright / cozy-neutral / sporty | 1 / 0 / 0 of 5 (round 7) | pass |
+
+18 automatic checks pass on the final data. **Known limitations** (for the report):
+- Colour and material words are read from the whole title and features: a brand like "Red Kap" reads as red, and an option list
+  ("black, grey, red") counts as every colour (constraint c0154, c0016).
+- Fit words are counted by keyword search: "I sized up to be safe" counts as a size complaint (contradicted a020, a026).
+- Personas: 3 archetypes (minimal-dark dropped), cozy-neutral only for warm clothing types; 21 archetype × category combinations
+  for 30 personas, so a few share hidden labels. Dislikes are not used by any metric.
+- The sealed split was never looked at, so its 3 adversarial cases and 3 personas are unchecked by design.

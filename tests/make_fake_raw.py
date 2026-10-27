@@ -34,6 +34,14 @@ def build(out: Path, n_listings=420, seed=0):
             title, path = f"{brand} {color} Leather Dress Belt", ["Clothing, Shoes & Jewelry", "Men", "Accessories", "Belts"]
         if i % 40 == 19:
             title = f"{brand} Men's {color} Dress Socks"           # clothing word, non-garment: dropped by title
+        if i % 40 == 23:                                           # kids' department, no kids word: dropped by path
+            title, path = f"{brand} {color} {mat} {cat_word} Ruffle Fit", ["Clothing, Shoes & Jewelry", "Girls", "Clothing"]
+        if i % 40 == 29:
+            title = f"{brand} Men's {color} Cotton Pajama Pants"    # non-daywear: dropped by title
+        if i % 40 == 31:
+            title = f"{brand} Men's {color} Jeans Jumpsuit"         # a type we do not model: dropped
+        if i % 40 == 37:
+            title = f"{brand} Men's {color} Hoodie Sweater Classic"  # two of our types: dropped
         meta.append({"parent_asin": pid, "title": title, "price": price_field, "store": brand,
                      "features": [f"{mat} blend", "Machine washable"], "description": ["Great everyday item."],
                      "details": {"Brand": brand}, "average_rating": 4.2, "rating_number": 100, "categories": path,
