@@ -1,0 +1,23 @@
+{
+  "dataset_hash": "1864cbd28f01c87d",
+  "frozen_at": "2026-10-27T20:10:58",
+  "counts": {
+    "dev/adversarial": 6,
+    "dev/constraint": 49,
+    "dev/taste": 8,
+    "dev/vague": 5,
+    "sealed/adversarial": 3,
+    "sealed/constraint": 20,
+    "sealed/taste": 3,
+    "sealed/vague": 2,
+    "test/adversarial": 18,
+    "test/constraint": 121,
+    "test/taste": 19,
+    "test/vague": 13
+  },
+  "per_split": {
+    "dev": 68,
+    "test": 171,
+    "sealed": 28
+  }
+}
