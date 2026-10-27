@@ -29,7 +29,8 @@ def parse_title(title: str) -> dict:
 
 
 def sample_listings(path, n, seed):
-    rows = [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
+    with open(path, encoding="utf-8") as f:          # NOT read_text().splitlines(): that also splits on U+2028 inside titles
+        rows = [json.loads(x) for x in f if x.strip()]
     random.Random(seed).shuffle(rows)
     print(f"{len(rows)} listings in {path}; showing {min(n, len(rows))}\n")
     miss_color = miss_mat = 0

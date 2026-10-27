@@ -1,0 +1,272 @@
+# Prompt log (P3)
+
+Every prompt change: **what failed → what changed → result before / after**. Tuning uses only the `dev` split
+(practice fixtures until the real data is frozen), never `test` or `sealed`. Model for all runs: vLLM 0.32.0,
+`Qwen/Qwen2.5-7B-Instruct-AWQ`, temperature 0, seed 0 (`results/ENV.txt`).
+
+How runs are inspected: `CLAIMCHECK_TRACE=<file>` saves every prompt and raw model reply (see `llm.py`).
+
+---
+
+## 2026-10-25 · verify.py · EXTRACT and VERIFY → v1
+
+**Data:** `tests/fixtures`, dev split (6 queries), config L4, dense retriever. Baseline run: 24 Oct 2026, git `c19cdd1`.
+
+### What failed (baseline, v0 prompts)
+
+28 claims verified across 5 recommend runs. All replies were valid JSON. Problems found by reading every trace:
+
+1. **"contradict" when reviews are silent.** The v0 definition included "or reviewers disagree", and the model used
+   contradict for claims the reviews never mention:
+   - "The shirt does not have any logos or prints." (no review mentions logos) → contradict
+   - "The polo shirt is minimal and black." (a review says "minimal", none mentions colour) → contradict
+   - "It is plain black without any logo." (a review says "no logo") → contradict
+2. **Opinions extracted and verified.** "The Supima cotton crew t-shirt is the best fit for the shopper's request."
+   was extracted and judged **support**, so an opinion reached the final answer as if verified.
+3. **Shop facts checked against reviews.** "The polo shirt is from GAP.", "Uniqlo produces the t-shirt.",
+   "…a good price point of $9.5" → always insufficient: brand and price live in the listing, not in reviews.
+   One wasted model call each.
+4. **Too many claims.** `extract_claims` keeps the first 6. Extracted per query: 10, 7, 6, 4, 8, so 7 claims were
+   never checked (q01: 4, q02: 1, q06: 2), including q01's "suitable for more dressed-up occasions", which a review
+   supports. *(Corrected 26 Oct: first logged as 4, counting q01 only.)*
+5. **Confidence carries no information.** Every verdict was 0.8 (0.9 once), or 0.0 for insufficient.
+
+Baseline counts (L4, 28 verified claims): support 18 · contradict 5 · insufficient 5.
+Of the 5 contradicts, 3 are wrong (problem 1) and 2 were verdicts on opinions. 10 of the 28 claims were opinions,
+statements about reviews, or shop facts that reviews cannot check: 4 opinions/review statements, 3 brand/price, and 3
+material claims ("made from cotton" ×3). *(Corrected 26 Oct: first logged as 7; the material claims were missed.)*
+
+### What changed
+
+- **EXTRACT:** keep only experience claims (fit, comfort, softness, thickness, durability, washing, quality, look);
+  do not list shop facts, opinions/recommendations, or statements about reviews; at most 6, most important first;
+  one worked example.
+- **VERIFY:** support needs every part backed and no review saying the opposite; contradict only when a review
+  explicitly states the opposite (or reviews disagree with each other); "Silence is NEVER contradict"; defined
+  confidence scale (0.9 near-verbatim, 0.6 clearly implied, 0.3 unsure).
+- Unchanged: function signatures, `[[TASK:...]]` first lines, untrusted-data warning, JSON reply format.
+
+### Result after (re-run 25 Oct 2026, git `d5c736b`, same data and settings)
+
+| Check | Before (v0) | After (v1) |
+|---|---|---|
+| "no logos or prints" (reviews silent) | contradict | not extracted (see "new problems") |
+| "minimal and black" (only "minimal" backed) | contradict | not extracted (colour is a shop fact) |
+| Wrong "contradict" verdicts | 3 | **0** (the one contradict, "runs true to size" vs review "Runs small", is correct) |
+| "best fit for the shopper's request" | extracted → support | **not extracted** |
+| opinion / review-statement / shop-fact claims extracted | 10 of 28 | **2 of 14** ("fits the shopper's request perfectly", "It is a good price point." → both insufficient, dropped) |
+| claims extracted / checked (all queries) | 35 / 28 (7 dropped) | 14 / 14 |
+| "The t-shirt is durable." (must stay) | support | **support** (0.9) |
+| q05 "thin and see-through" (must stay) | support | **support** (0.9) |
+| Verdict counts (support / contradict / insufficient) | 18 / 5 / 5 | 10 / 1 / 3 |
+| Confidence values seen | 0.0, 0.8, 0.9 | 0.0, 0.6, 0.9 (now varies) |
+| Actions correct (q01–q06) | 5 of 6 | 5 of 6 (unchanged; same products chosen) |
+| Valid JSON | 44 / 44 | 30 / 30 |
+| LLM calls for the 6 queries | 44 | 30 (fewer claims to verify) |
+
+### New problems found in the v1 run
+
+1. **Invented claims, copied from the prompt's example.** The example in EXTRACT mentions "runs true to size".
+   In q02 and q05 the model extracted "The t-shirt runs true to size." although the answer never says it.
+   q02: judged support (review "True to size…") and **added to the final answer**, so the shopper sees a claim the
+   assistant never made. q05: judged contradict (review "Runs small.") and dropped. Extraction must only list what the
+   answer actually states.
+2. **Under-extraction.** q01's answer says "no logo" and "can be dressed up or down"; neither was extracted, because
+   the v1 rule lists look/style claims too narrowly and "no logo" reads like a product fact.
+3. **Chatter after the JSON.** One EXTRACT reply added a trailing note and stray ``` after the JSON. It still
+   parsed (`extract_json` takes the first object), but the prompt should say "no text after the JSON".
+4. **Same prompt, different answer across sessions.** The SELECT prompt was unchanged, yet 4 of 5 `select_listing`
+   answers differ in wording between the 24 Oct and 25 Oct runs (same products chosen). Temperature 0 and seed 0 did
+   not make the runs identical across Kaggle sessions. Cause not yet verified (candidates: GPU kernel / batching
+   non-determinism, vLLM compile cache). Consequence: before/after comparisons mix prompt effects with run-to-run
+   noise. Raised with the team; official comparisons should run all configs on the same frozen code and environment.
+
+---
+
+## 2026-10-25 · verify.py · EXTRACT → v2
+
+**What failed (v1):** invented claims copied from the prompt's own example ("runs true to size" in q02 and q05),
+under-extraction of look/style claims ("no logo", "can be dressed up or down" in q01), chatter after the JSON.
+
+**What changed:**
+- "Use ONLY what the ANSWER says. Never add a claim the ANSWER does not state, not from the example below and not
+  from your own knowledge."
+- Example replaced by a different product (a wool jacket: "keeps you warm", "the zip feels cheap"), so its wording
+  cannot match a t-shirt answer.
+- Look and style now spelled out: "plain or no logo, can be dressed up or down, smart or casual look".
+- Opinions list adds "fits your request"; reviews list adds "high rating".
+- "Reply with ONLY the JSON object, no text after it."
+- VERIFY unchanged (v1 worked on this evidence).
+
+### Result after (re-run 25 Oct 2026, git `479eca9`)
+
+Claims are compared with the answer text of the same run (answers vary between sessions, v1 problem 4).
+
+| Check | v1 | v2 |
+|---|---|---|
+| Claims not stated in the answer ("runs true to size" in q02/q05) | 2 | **0** (q06's "fits true to size" is in that run's answer) |
+| q01 look/style claims extracted | no | **yes** ("suitable for both casual and more dressed-up occasions") |
+| Opinion / review-statement / shop-fact claims extracted | 2 of 14 | 2 of 12 ("worth the investment", "good price point of $9.5") |
+| Chatter after JSON in EXTRACT replies | 1 | 0 |
+| **EXTRACT replies with broken JSON (closing `}` missing)** | 0 of 5 | **4 of 5** |
+| Claims actually verified | 14 | **2** (only q04) |
+| Final answers with no checked claims (title, brand, price only) | 0 of 5 | **4 of 5** |
+| Actions correct (q01–q06) | 5 of 6 | 5 of 6 |
+| LLM calls for the 6 queries | 30 | 18 |
+
+**What went wrong:** in 4 of 5 EXTRACT replies the model stopped right after the closing `]`, e.g.
+`{"claims":["It offers a premium feel.","It is both durable and soft.", ...]` with no final `}`. `extract_json`
+cannot parse the object, falls back to the inner array and returns a plain list; `extract_claims` expects a dict, so it
+returns no claims. Those runs then skip verification and recommend with an answer stripped to title, brand and price.
+The likely trigger is the new last line "Reply with ONLY the JSON object, no text after it", which v0 and v1 did not
+have (neither ever lost the brace). Not verified; the code path is confirmed by running `extract_json` on the reply.
+
+**What v2 got right:** extraction is now faithful (no claim taken from the example, look/style claims found).
+
+Side finding: the `json_log` counter in `llm.py` (used for the JSON failure rate in SPEED.md) counts this case as a
+success, because a list is valid JSON. The real failure rate for structured replies can be higher than reported.
+
+---
+
+## 2026-10-25 · verify.py · EXTRACT → v2.1 (+ code fix)
+
+**What failed (v2):** 4 of 5 EXTRACT replies lost the closing `}`, so no claims were checked.
+
+**What changed:**
+- `extract_claims` now also accepts a plain list of strings (what `extract_json` returns when the closing `}` is
+  missing). Checked offline: the broken v2 reply now yields its claims; a normal reply and garbage behave as before.
+  Signature unchanged.
+- EXTRACT: last line back to the v0/v1 wording "Reply with ONLY JSON: {"claims":["..."]}"; the rest of v2 kept.
+- Not done: the JSON failure counter still counts a list as success (noted for a later SPEED.md re-measure).
+
+### Result after (re-run 25 Oct 2026, git `1c9d04e`)
+
+| Check | v2 | v2.1 |
+|---|---|---|
+| EXTRACT replies missing the closing `}` | 4 of 5 | 3 of 5 (restoring the old last line did not stop it) |
+| Claims actually verified | 2 | **12** (the code fix recovers them) |
+| Final answers with no checked claims | 4 of 5 | **0 of 5** |
+| Claims not stated in the same run's answer | 0 | **0** |
+| Look/style claims found in q01 | yes | **yes** ("suitable for both casual and more dressed-up occasions" → support 0.9) |
+| Opinion / review-statement / shop-fact claims | 2 of 12 | **0 of 12** pure ones; 2 mixed claims carry a colour or material part ("plain black t-shirt without any logo", "made of soft cotton") |
+| Wrong "contradict" verdicts | (none verified) | **0** (no contradicts at all) |
+| "durable" and "thin and see-through" supported when extracted | — | **yes / yes** (0.6 / 0.9) |
+| Verdict counts (support / contradict / insufficient) | 2 / 0 / 0 | 10 / 0 / 2 |
+| Actions correct (q01–q06) | 5 of 6 | 5 of 6 |
+| LLM calls for the 6 queries | 18 | 28 |
+
+### Remaining issues (carried to task 4, real dev data)
+
+1. **The model still drops the closing `}`** in most EXTRACT replies. The code now tolerates it, so no claims are
+   lost, but the root cause is not understood. Watch for it in other prompts too.
+2. **Verifier slightly too strict on paraphrases** (the brief's "over-abstaining" risk), 2 of 12:
+   - "It lasts longer." vs review "Slightly pricey but lasts." → insufficient (arguably support).
+   - "It offers a smart and professional look suitable for work." vs "Smart casual and minimal…" and
+     "Good for office casual." → insufficient (arguably support).
+3. **"Every part must be backed" not always applied:** "It is a premium quality, plain black t-shirt without any
+   logo." → support, although no review mentions the colour (colour is true in the listing, so harmless here).
+4. **Compound claims** ("It is both durable and soft.") make the all-parts rule harder; consider asking EXTRACT
+   for one property per claim.
+5. **Run-to-run variation:** this run's `select_listing` answers match the 24 Oct run word for word, while the two
+   25 Oct runs before it differed. So at least two answer variants appear across sessions for unchanged prompts.
+
+### Correction and decision on the missing `}` (25 Oct)
+
+Counting closing brackets in every reply of the four runs: v0 and v1 never dropped one (0 of 5 EXTRACT replies each;
+one v1 reply had a note after a complete object). It started with the v2 EXTRACT wording (4 of 5) and continued in
+v2.1 (3 of 5), so restoring the old last line was not the fix. Only EXTRACT is affected; tool_search, select_listing
+and verify_claim replies were always complete. The exact trigger inside the v2 wording is unknown.
+
+Decision: keep v2.1 (going back to v0 would bring back the wrong verdicts and opinion claims) and handle the format
+problem in code; judge the prompt wording again on the real dev data, where 60+ queries give a real rate.
+
+Code change in `llm.py` (all prompts benefit):
+- `extract_json` now closes brackets the reply left open (strings respected) before falling back to the inner list.
+  Offline checks: the broken v2 reply, a VERIFY reply missing `}`, a `}` inside a string and a reply cut inside a
+  string all parse to the object; unbalanced text and garbage still return None. A reply cut mid-sentence yields a
+  cut claim, so repaired replies are counted.
+- `generate_json` logs `first_ok` / `final_ok` as "got an object" (a bare list or None is a failure) plus a
+  `repaired` flag; `--speed` reports how many replies parsed only after the repair.
+
+### Summary of task 3 (v0 → v2.1, L4, practice data)
+
+| | v0 | v2.1 |
+|---|---|---|
+| Wrong "contradict" verdicts | 3 | 0 |
+| Opinion / review-statement / shop-fact claims | 10 of 28 | 0 of 12 pure (2 mixed) |
+| Claims dropped by the 6-claim limit | 7 | 0 |
+| Actions correct (action = expected) | 5 of 6 (q04 needs O) | 5 of 6 |
+| Answers whose final text keeps checked claims | 5 of 5 | 5 of 5 |
+| LLM calls for 6 queries | 44 | 28 |
+
+6 practice queries show the obvious failures are fixed; they are not a quality measurement. Next: tune on the frozen
+real dev data (task 4) and measure against human labels.
+
+**Limit:** 6 practice queries only show whether the obvious failures are fixed. Real tuning follows on the frozen
+dev data (task 4).
+
+---
+
+## 2026-10-26 · eval/score_claims.py · judge gets its own claim extraction (+ crash fix)
+
+**What failed:** found while auditing task 3. The judge (`score_claims.py`) called `verify.extract_claims`, so the
+v2.1 EXTRACT prompt, written for the verifier, also decided what the judge checks. v2.1 skips shop facts and claims
+about reviews, so the judge would never check them. Those claims appear mostly in the free-text answers of L0–L3
+(e.g. L3 q01: "…within your budget and has excellent reviews"), while L4+ print brand and price from the listing. The
+baselines would look more honest than they are and the measured effect of verification (H2, H3) would shrink. No
+official scoring had run yet. Also: a judge reply that parsed as a list crashed `judge_run`
+(`AttributeError: 'list' object has no attribute 'get'`), and `judge_agreement.py` showed the judge a shorter
+listing text than scoring does, so agreement would be measured on a different input.
+
+**What changed:**
+- New `JUDGE_EXTRACT` prompt in `score_claims.py` (first line `[[TASK:extract_claims]]`): every checkable claim about
+  the product (shop facts incl. category and rating, experience claims, claims about reviews), one property per claim;
+  skips pure opinions and statements about the shopper's request ("within your budget", "not from Nike"), which the
+  judge cannot check without the query and which the constraint metrics already score. Limit 12 claims (was 6).
+  The verifier keeps its own v2.1 EXTRACT.
+- `JUDGE` verdict wording aligned with VERIFY v1 ("Silence is NEVER contradict", partial support = insufficient); FACT
+  claims now also cover category and rating.
+- Listing text shown to the judge adds category and rating; `listing_text()` is shared with `judge_agreement.py`.
+- Non-dict judge replies no longer crash (both files).
+- Not changed (needs all three, PLAN §15): an unreadable judge reply still counts as "unsupported". Proposal: record
+  it as `judge_error` and report the count instead of charging it to the system.
+
+**Checked offline:** prompt markers parse for MockLLM, list replies no longer crash, `make test` 62/63 (the Windows-only
+launch-script test). **Not yet checked with the real model** — next: score L1, L3 and L4 practice runs on Kaggle.
+
+### Judge check with the real model (26 Oct 2026, git `ba77e01`, fixtures dev, L1 / L3 / L4 scored)
+
+104 judge calls (16 extractions, 88 claim verdicts). 6 extraction replies were missing the closing `}`; all parsed after
+the `llm.py` repair, none crashed.
+
+| Config | Recommend runs | Claims judged | Runs with ≥1 unsupported or contradicted claim |
+|---|---|---|---|
+| L1 | 6 | 25 | 2 (q02, q04) |
+| L3 | 5 | 36 | 3 (q01, q05, q06) |
+| L4 | 5 | 27 | 1 (q01) |
+
+**It now catches what it should** (each checked by hand against listing and reviews):
+- L3 q01 "The t-shirt has excellent reviews." → unsupported (v2.1 EXTRACT would have skipped it).
+- L3 q05 "The t-shirt has positive reviews." → contradicted (reviews: "thin and see-through", "Runs small").
+- L1 q04 "The t-shirt has a regular fit." → unsupported (B003 never says so; "regular fit" is in B001's title).
+- L1 q02 "The T-Shirt Value Pack is plain." → unsupported (nothing in listing or reviews).
+- Shop facts settled by the listing (brand, price, colour, material: support 1.0, no reviews needed); L4's checked
+  claims all supported except one borderline case below.
+
+**Judge mistakes found (3 of 88 verdicts, ~3%; small sample):**
+1. L1 q02 "costs under $20." → contradicted, but the price is $9.5. Arithmetic slip; the same judge got
+   "less than $20" ($15) and "$12 or less" ($9.5) right.
+2. L3 q06 "The shirt is suitable for work." → unsupported, although a review says "Good for office casual".
+   Same paraphrase strictness as the verifier.
+3. L4 q01 "suitable for casual occasions" → unsupported (borderline: review "dresses up or down"). The extractor
+   split "suitable for both casual and more dressed-up occasions" in two and only the dressed-up half matched. This
+   one verdict is the only reason L4 q01 counts as failing.
+
+**By design, not caught by the judge:** L1 q03's "suitable option for a linen-like shirt" and "under your budget / not
+from Nike" are statements about the request; the constraint metrics catch them (q03's product violates the linen rule).
+
+**Takeaways:** the judge now separates the configs as intended (L3: 3 of 5 runs flagged, L4: 1 of 5, and that one is
+a judge mistake). Possible tweaks, to decide on the real dev data and against human labels, not on 6 queries:
+skip price comparisons ("under $20") because the constraint metrics already check price; allow paraphrases ("office
+casual" supports "suitable for work"); do not split one review-backed phrase into parts the review only implies.
+Real reliability number: `judge_agreement` on Charan's 100–150 human labels.

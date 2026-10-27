@@ -92,3 +92,13 @@ def test_retrieval_metrics():
     assert recall_at_k(["a", "b", "c"], {"b", "z"}, 2) == 0.5
     assert reciprocal_rank(["a", "b", "c"], {"c"}) == pytest.approx(1 / 3)
     assert recall_at_k(["a"], set(), 3) is None
+
+
+def test_no_more_than_is_a_max_not_also_a_min():
+    from claimcheck.constraints import parse_constraints
+    cs = parse_constraints("Can you suggest a blue dress, no more than $35?")
+    assert (cs.max_price, cs.min_price) == (35.0, None)
+    cs = parse_constraints("a red top, more than $20 but under $50")
+    assert (cs.max_price, cs.min_price) == (50.0, 20.0)
+    cs = parse_constraints("recover from a cold, cover up")      # 'over' inside another word is not a price word
+    assert (cs.max_price, cs.min_price) == (None, None)

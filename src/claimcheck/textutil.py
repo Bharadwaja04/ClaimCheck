@@ -94,3 +94,25 @@ def detect_categories(text: str) -> list:
         else:
             i += 1
     return out
+
+
+# ---- kids' items: excluded from the catalog (decision 2026-10-26: "red dress under $50" must not be answered with a girls' dress)
+_KID_STRONG = re.compile(r"\b(toddlers?|infants?|newborns?|baby|babies|kids?|children|childrens)\b", re.I)
+_KID_WEAK = re.compile(r"\b(boys?|girls?|youth)\b", re.I)
+_KID_ADULT = re.compile(r"\b(women|womens|woman|men|mens|ladies|lady|adults?)\b", re.I)
+# adult items that contain a kid-looking word
+_KID_EXEMPT = re.compile(r"\bbaby\s*(blue|pink|yellow|powder|doll)\b|\bbabydoll\b|\bboy\s*(short|shorts|leg|friend)s?\b|"
+                         r"\bboyfriend\b|\bbig\s+boy\b|\bgirl\s*(power|friend)\b", re.I)
+KID_DEPARTMENTS = frozenset({"boys", "girls", "baby"})   # Amazon categories[1] (department), when available
+
+
+def is_kids_item(title: str, department: str = "") -> bool:
+    """True if the listing is clothing for children. Strong words (baby, toddler, kids, infant ...) always count;
+    weak words (boys, girls, youth) count only when the title names no adult ('Women', 'Men', 'Ladies', 'Adult').
+    'Juniors' is a women's size range, so it is NOT a kids word. 'Baby blue', 'boyfriend', 'boy shorts' are adult."""
+    if (department or "").strip().lower() in KID_DEPARTMENTS:
+        return True
+    t = _KID_EXEMPT.sub(" ", title or "")
+    if _KID_STRONG.search(t):
+        return True
+    return bool(_KID_WEAK.search(t)) and not _KID_ADULT.search(t)

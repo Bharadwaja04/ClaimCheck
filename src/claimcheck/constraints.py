@@ -16,9 +16,9 @@ from .textutil import COLOR_VOCAB, MATERIAL_VOCAB, NEGATORS, detect_categories, 
 _NUM = r"(\d[\d,]*\.?\d*)"
 _CUR = r"(?:\$|usd|rs\.?|₹|inr)?\s*"
 _MAX_PAT = re.compile(
-    r"(?:under|below|less than|cheaper than|max(?:imum)?(?: of)?|up to|upto|no more than|at most|within|budget(?: of)?)\s*"
+    r"\b(?:under|below|less than|cheaper than|max(?:imum)?(?: of)?|up to|upto|no more than|at most|within|budget(?: of)?)\s*"
     + _CUR + _NUM)
-_MIN_PAT = re.compile(r"(?:over|above|more than|at least|min(?:imum)?(?: of)?)\s*" + _CUR + _NUM)
+_MIN_PAT = re.compile(r"\b(?:over|above|more than|at least|min(?:imum)?(?: of)?)\s*" + _CUR + _NUM)
 _BETWEEN = re.compile(r"between\s*" + _CUR + _NUM + r"\s*(?:and|to|-)\s*" + _CUR + _NUM)
 
 
@@ -61,9 +61,11 @@ def parse_constraints(text: str, brand_vocab=frozenset()) -> ConstraintSet:
         cs.min_price, cs.max_price = min(a, b), max(a, b)
     else:
         m = _MAX_PAT.search(t)
+        rest = t
         if m:
             cs.max_price = _num(m.group(1))
-        m = _MIN_PAT.search(t)
+            rest = t[:m.start()] + " " * (m.end() - m.start()) + t[m.end():]   # "no MORE THAN $35" is a max, not a min
+        m = _MIN_PAT.search(rest)
         if m:
             cs.min_price = _num(m.group(1))
     toks = tokenize(t)
