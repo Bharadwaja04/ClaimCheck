@@ -31,6 +31,11 @@ _SHOP_FACT = re.compile(
 _EXPERIENCE = re.compile(
     r"\b(?:soft|softness|comfort|comfortable|warm|warmth|thick|thin|durable|durability|lasts?|stretch\w*|breathable|"
     r"fit|fits|fitting|size|sizing|small|large|wash\w*|shrink\w*|see-through|itchy|heavy|light(?:weight)?|feels?)\b", re.I)
+# v2.4 (2026-10-27): fit/feel words that keep a claim as experience even next to a fabric percentage ("fits true to size
+# and is made of 100% polyester"); "light", "large", "washable" are left out: next to a percentage they are listing facts
+_FIT_FEEL = re.compile(
+    r"\b(?:fit|fits|fitting|true[- ]to[- ]size|runs? (?:small|large)|sizing|soft|softness|comfort|comfortable|"
+    r"stretch\w*|breathable|warm|warmth|itchy|see-through|shrink\w*|feels?)\b", re.I)
 _OPINION = re.compile(
     r"\b(?:value for (?:the )?money|good value|great value|good deal|bargain|worth (?:the|its|every) "
     r"(?:price|money|investment|penny)|gifts?|holidays?|stylish (?:option|choice|design|addition)|"
@@ -38,6 +43,7 @@ _OPINION = re.compile(
     r"perfect (?:choice|option|addition|pick|for)|best (?:choice|option|fit for)|highly recommended|recommend(?:ed)?|"
     r"must-have|brings? joy|sure to (?:get|turn|impress)|unique design|fits? (?:your|the shopper'?s) (?:request|needs|budget)|"
     r"within (?:your|the) budget|meets? the budget|reasonable price|(?:fits|meets) (?:the|your) criteria|"
+    r"(?:fits|meets) (?:the|your) (?:\w+ ){0,3}requirements?|"
     r"hit (?:among|with)|appreciated by|makes? people)\b", re.I)
 _REVIEW_TALK = re.compile(
     r"\b(?:reviews?|reviewers?|reviewed|praised?|praises|customers?|buyers?|users?|highly rated|well[- ]rated|"
@@ -57,7 +63,9 @@ def claim_kind(text: str) -> str:
         return "reviews"
     if _COLOUR_ONLY.match(t):
         return "fact"
-    if _PERCENT.search(t) or (_SHOP_FACT.search(t) and not _EXPERIENCE.search(t)):
+    if _PERCENT.search(t) and not _FIT_FEEL.search(t):
+        return "fact"
+    if _SHOP_FACT.search(t) and not _EXPERIENCE.search(t):
         return "fact"
     return "experience"
 

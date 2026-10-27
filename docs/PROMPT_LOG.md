@@ -410,12 +410,43 @@ Run-to-run variation (v1 problem 4) means small differences are noise; look at t
   for more experience claims.
 - `make test` 66/67 (Windows-only launch-script test).
 
-### Result after (to fill in from the next dev_check)
+### Result after (to fill in from the next dev_check, which runs the v2.4 code below)
 
-| Check | v2.2 (27 Oct) | v2.3 |
+| Check | v2.2 (27 Oct) | v2.3 + v2.4 |
 |---|---|---|
 | L4 recommend / abstain | 43 / 25 | |
 | L3 / L4 answers with ≥1 flagged claim | 41/52 · 18/43 | |
 | Verifier claims that are opinion / reviews / fact | 20+ / 25 / 23 | |
 | Judge flags on opinion-like claims (L3 · L4) | 20 · 9 | |
 | Crashes | 0 | |
+
+## 2026-10-27 · v2.4 · `claim_kind`: fit/feel words beat a fabric percentage
+
+**What failed:** in v2.3 any claim with a percentage was a shop `fact`, so the verifier never checked the experience
+half of a mixed claim. Found by running `claim_kind` over every sentence of the official L0/L3 dev answers (27 Oct,
+text the patterns were not tuned on): "This Milumia shirt fits true to size and is made of 100% Polyester, ensuring a
+comfortable and true-to-size fit." was dropped as a fact.
+
+**What changed (code only; prompts and signatures unchanged):**
+- New `_FIT_FEEL` list (fit, true to size, runs small/large, sizing, soft, comfort(able), stretch, breathable, warm,
+  itchy, see-through, shrink, feel). A claim with a percentage is `fact` only when it has none of these words; otherwise
+  the usual rule applies (shop-fact words without any experience word → `fact`, else `experience`).
+- "light", "large", "size", "washable" are deliberately not in `_FIT_FEEL`: next to a percentage they are listing facts
+  ("light blue, 100% polyester", "100% cotton, machine washable").
+- `_OPINION` also catches "fits / meets the … requirement(s)" ("fits the red color requirement perfectly" had become
+  `experience` with the new rule).
+- `tests/test_verify.py`: 13 `claim_kind` cases taken from the real runs.
+
+**Checked offline:**
+- Saved real-dev claims (the 648 unique claims of the 26/27 Oct dev_check runs; 171 verifier, 533 judge): only 2
+  change, both verifier claims, fact → experience: "It is made from a comfortable blend of 60% cotton and 40%
+  polyester." (c0096) and "It is made of 100% cotton for comfort." (a001). Both got `insufficient` when they were
+  verified in the 26/27 Oct L4 runs and L4 still recommended, so no L4 action should change on these. Judge claims:
+  0 changes (the judge only drops `opinion`, and no saved claim became opinion).
+- Official L0/L3 answer sentences (321): 22 change: 19 fact → experience (all comfort / softness / true-to-size
+  statements next to a fabric percentage, read by hand: correct), 3 → opinion ("meets the white denim requirement",
+  "fits the red color requirement", "well-suited for your requirements"). These are whole sentences; the verifier sees
+  the shorter extracted claims, so the real effect is smaller.
+- Side note: fabric-plus-comfort claims came back `insufficient` both times, so re-including them adds verifier calls
+  but rarely support; watch whether they push L4 towards abstaining in the next dev_check.
+- `make test`: 82 passed, 1 skipped (Windows-only launch-script test).
