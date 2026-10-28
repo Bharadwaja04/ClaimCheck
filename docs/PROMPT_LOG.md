@@ -410,15 +410,29 @@ Run-to-run variation (v1 problem 4) means small differences are noise; look at t
   for more experience claims.
 - `make test` 66/67 (Windows-only launch-script test).
 
-### Result after (to fill in from the next dev_check, which runs the v2.4 code below)
+### Result after (28 Oct 2026, dev_check L3 + L4, git `213f3e1` = v2.3 + v2.4, frozen data `1864cbd28f01c87d`)
 
-| Check | v2.2 (27 Oct) | v2.3 + v2.4 |
+| Check | v2.2 (27 Oct) | v2.3 + v2.4 (28 Oct) |
 |---|---|---|
-| L4 recommend / abstain | 43 / 25 | |
-| L3 / L4 answers with ≥1 flagged claim | 41/52 · 18/43 | |
-| Verifier claims that are opinion / reviews / fact | 20+ / 25 / 23 | |
-| Judge flags on opinion-like claims (L3 · L4) | 20 · 9 | |
-| Crashes | 0 | |
+| L4 recommend / abstain | 43 / 25 | 46 / 22 |
+| L3 / L4 answers with ≥1 flagged claim | 41/52 (79%) · 18/43 (42%) | 42/60 (70%) · 14/46 (30%) |
+| Verifier claims that are opinion / reviews / fact | 20+ / 25 / 23 | 0 / 0 / 0 (all 95 are experience; the code filter guarantees it) |
+| Judge flags on opinion-like claims (L3 · L4) | 20 · 9 | 0 · 0 (opinion claims are dropped in code before judging) |
+| Crashes | 0 | 0 |
+
+**Not a clean before/after:** the v2.2 runs used Charan's dev data before the freeze (L3 recommended 52); this run uses
+the frozen data (L3 recommends 60, the same 60/8 as the official L3 run). Read the percentages, not the raw counts.
+
+**What the run shows:**
+- L3 is unchanged by v2.3/v2.4 (it never verifies). Its 60/8 matches the official L3 run: the two Kaggle sessions
+  agreed on every action and every chosen product (68/68) this time.
+- L4 verifier: 95 claims (57 support · 10 contradict · 28 insufficient), about 4.2 model calls and 4.3 s per question.
+- L4 abstains 22: 8 have no candidate that passes the constraints (the same 8 as L3), 14 made claims of which none was
+  supported. Re-including fabric-plus-comfort claims (v2.4) did not push L4 towards abstaining (25 → 22).
+- Judge, all claims: L3 325 claims (242 supported · 35 contradicted · 48 unsupported); L4 186 (164 · 12 · 10). The
+  flagged L4 claims are experience (15) and shop facts (7); none is a review or opinion statement.
+- Speed on the frozen data: 1.46 s per call, 0 unreadable JSON replies (docs/SPEED.md). The fit-label check ran in the
+  same session, but only its printed lines were in the log, not in the downloaded files, so it is not repeated here.
 
 ## 2026-10-27 · v2.4 · `claim_kind`: fit/feel words beat a fabric percentage
 

@@ -44,6 +44,13 @@ validity. Model load: 71 s (weights and compile cache already on disk; a fresh s
 JSON: 0 of 104 replies unreadable; 8 (7.7%) needed the missing `}` added (all EXTRACT). Model load 74 s.
 The extrapolation below still holds: 1.14 s/call × ~42,000 calls ≈ 13 GPU-hours.
 
+## Re-measured on the frozen data (28 Oct 2026, `1864cbd28f01c87d`, git `213f3e1`, L4, 102 calls)
+
+**Mean 1.46 s/call (median 0.67 s, max 5.24 s).** `select_listing` 4.16 s on prompts of ~5,650 characters, `extract_claims`
+1.05 s, `verify_claim` 0.60 s, `tool_search` 0.39 s. L4: 6.5 s per question (23 questions). JSON: 0 of 102 replies
+unreadable; 11 (10.8%) needed the missing `}` added (all EXTRACT). Model load 77 s.
+At 1.46 s/call × ~42,000 calls ≈ 17 GPU-hours: still within the Kaggle budget, with less spare room than before.
+
 ## Does the study fit? (extrapolation, PLAN section 8)
 
 `GPU time = calls/query x queries x s/call`
