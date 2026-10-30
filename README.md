@@ -23,16 +23,29 @@ Course project (LMA Group Project 2026), team *Prompt Engineers*. We do not clai
 Each letter is a switch. A configuration is just a set of switches over the same code, so the 21 configurations are
 comparable by construction. Full table of switches: [`PLAN.md`](PLAN.md) section 3.
 
+In plain words, the switches are:
+
+| Switch | What it adds |
+|---|---|
+| T | the model rewrites the request into a search query (search tool) |
+| C | plain code removes every product that breaks a hard limit: price, brand, colour, material, category (constraint filter) |
+| R | customer review excerpts are shown to the model as evidence |
+| V | every claim in the answer is checked against the reviews before it is said (claim checking) |
+| A | a short summary of what reviewers say about each aspect (fit, comfort, quality) |
+| M | the shopper's taste is remembered and used to re-rank |
+| O | the system asks one question when the request is too vague |
+| X | one sentence on the trade-off against the runner-up product |
+
 ## What we evaluate
 
 | Question | Configurations |
 |---|---|
-| What does each component add, in order? | Ladder `L0` (plain LLM) to `L8` (everything on) |
-| What breaks if one component is removed? | Leave-one-out `F-C F-R F-V F-A F-M F-O F-X` |
-| What does a component do alone? | Solo `S-R S-RV S-M S-O` |
-| What is dense retrieval worth? | `F-BM25` |
+| What does each component add, in order? | Nine steps from the plain model (`L0`) to everything on (`L8`): plain model, plus search tool, plus constraint filter, plus review evidence, plus claim checking, and so on |
+| What breaks if one component is removed? | Take out one component from the full system (`F-C F-R F-V F-A F-M F-O F-X`) |
+| What does a component do alone? | Add one component to the plain model (`S-R S-RV S-M S-O`) |
+| What is the smarter review search worth? | Full system with simple keyword search instead (`F-BM25`) |
 
-- **Data:** Amazon Reviews 2023, `Amazon_Fashion` (listings and reviews). ModCloth and RentTheRunway fit labels are used only to sanity-check the fit-claim verifier.
+- **Data:** Amazon Reviews 2023, category `Clothing_Shoes_and_Jewelry` (the `Amazon_Fashion` category had too few priced products): 4,000 adults' everyday clothing products with their customer reviews. Kids' items, sleepwear, swimwear, underwear, costumes and similar are left out. ModCloth and RentTheRunway fit labels are only used to sanity-check the claim checker.
 - **Test set:** about 270 questions in six kinds (easy and hard constraint queries, unsatisfiable, vague, taste personas, adversarial), split dev 25% / test 64% / sealed 10%. The sealed split is opened once, after code freeze.
 - **Primary metric:** Verified Success Rate, success only if the system finished, took the right action, met every constraint, and made no unsupported claim. Also reported per constraint type: unsupported-claim rate, action correctness, taste accuracy, adversarial robustness, retrieval Recall@5 and MRR, and judge-versus-human agreement.
 - **Statistics:** paired McNemar test with Holm correction over about 30 comparisons; seven hypotheses written down before any result (`PLAN.md` section 7).
@@ -56,7 +69,7 @@ Deadlines: mid-submission Fri 30 Oct 2026 (working system plus first numbers), f
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-make test      # 63 tests, offline
+make test      # all tests, offline
 make demo      # whole pipeline on a tiny made-up catalog with a mock LLM (numbers are meaningless)
 make configs   # list the 21 configurations
 ```

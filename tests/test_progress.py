@@ -203,6 +203,6 @@ def test_update_readme_rewrites_only_the_marked_blocks(tmp_path):
     (tmp_path / "results/summary_dev.md").write_text("| cfg | vsr |\n|---|---|\n| L0 | 0.1 |")
     progress.main(["--root", str(tmp_path), "--update-readme", "--authors-only", "--as-of", "2026-10-25"])
     t = readme.read_text()
-    assert "| Charan (P2) | notes | 2026-10-23 | done |" in t and "| L0 | 0.1 |" in t and "not final" in t
+    assert "| Charan (P2) | notes | 2026-10-23 | done |" in t and "| L0: plain model | 0.1 |" in t and "not final" in t
     progress.main(["--root", str(tmp_path), "--update-readme", "--authors-only", "--as-of", "2026-10-25"])  # idempotent
     assert readme.read_text() == t
