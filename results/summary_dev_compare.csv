@@ -1,0 +1,2 @@
+A,B,kind,n,a_rate,b_rate,only_a,only_b,p,p_holm,significant_holm_0.05
+L2,L3,ladder step,68,0.2647058823529412,0.3235294117647059,5,9,0.4239501953125,0.4239501953125,False
