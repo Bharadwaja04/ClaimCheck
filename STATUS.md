@@ -3,6 +3,11 @@
 Format:  `YYYY-MM-DD  P#  done: … | blocked: … | tomorrow: …`
 Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 
+**2026-10-30  P1**
+- done: Official L2 run (base model + search tool + constraint filter) on the frozen dev data: 68 of 68 questions, no crashes, merged to main. Reviewed and merged PR #8 (Narsing: verifier v2.4, judge v2, L0 and L3 results) and PR #9 (Charan: frozen data, hash 1864cbd28f01c87d). Fixed a price-parsing bug (23% of constraint queries) and added the kids'-item filter before the freeze. README and plan now name the right data source and explain the switches in plain words. Logged the review-majority rule for claims in DECISIONS.md (applies after the mid-submission). Prepared the scoring notebook.
+- blocked: Charan's L1 and L4 dev results are not in the repo yet; scoring and the comparison table wait for them.
+- tomorrow: score all configurations with the claim judge on Kaggle, build the table, write docs/MID_REPORT.md and submit; then L5 and L8 and the other configs I own.
+
 **2026-10-28  P3**
 - done: Official L0 + L3 results on the frozen dev data are committed (68 of 68 questions each, no errors). Made a small fix to the claim sorter (v2.4) and checked v2.3 + v2.4 on Kaggle: with checking (L4) 30% of answers still have a claim the judge doesn't accept, against 70% without checking (L3); L4 abstains on 22 of 68 questions (was 25), no crashes. Opened PR #8 (p3/work → main) with all of this.
 - blocked: L4 failures can't be read until Charan's official L4 results are pushed. PR #8 is waiting for Bharadwaj to merge it before that run.
