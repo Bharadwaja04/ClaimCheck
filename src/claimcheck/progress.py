@@ -309,6 +309,26 @@ def _replace_block(text: str, name: str, body: str) -> str:
     return pat.sub(lambda m: m.group(1) + body.rstrip("\n") + m.group(2), text)
 
 
+# Plain-English names for the README (people outside the team do not know the short codes)
+PLAIN = {
+    "L0": "plain model", "L1": "plus search tool", "L2": "plus constraint filter", "L3": "plus review evidence",
+    "L4": "plus claim checking", "L5": "plus aspect summary", "L6": "plus taste memory", "L7": "plus clarifying question",
+    "L8": "full system", "F-C": "full system without constraint filter", "F-R": "full system without review evidence",
+    "F-V": "full system without claim checking", "F-A": "full system without aspect summary",
+    "F-M": "full system without taste memory", "F-O": "full system without clarifying question",
+    "F-X": "full system without trade-off note", "F-BM25": "full system with keyword search",
+    "S-R": "plain model plus search and review evidence", "S-RV": "plain model plus search, reviews and claim checking",
+    "S-M": "plain model plus search and taste memory", "S-O": "plain model plus search and clarifying question",
+}
+_PLAIN_RE = re.compile(r"(?<![\w-])(" + "|".join(sorted(map(re.escape, PLAIN), key=len, reverse=True)) + r")(?![\w-])")
+
+
+def plain(text: str) -> str:
+    """'L2' -> "L2: plus constraint filter"; also 'tier-1' -> 'first-stage'. Only used for the README."""
+    text = _PLAIN_RE.sub(lambda m: f"{m.group(1)}: {PLAIN[m.group(1)]}", text)
+    return text.replace("tier-1 configs", "first-stage runs").replace("configs", "runs")
+
+
 def update_readme(root: Path, rows: list[dict], team: list[dict], as_of: dt.date) -> None:
     """Rewrite the PROGRESS and RESULTS blocks of README.md from the repository state (what is on the checked-out branch)."""
     names = {m.get("track"): m["name"] for m in team if m.get("track")}
@@ -317,14 +337,14 @@ def update_readme(root: Path, rows: list[dict], team: list[dict], as_of: dt.date
              "| Owner | Milestone | Due | Status |", "|---|---|---|---|"]
     for r in rows:
         who = f"{names.get(r['owner'], r['owner'])} ({r['owner'].upper()})"
-        lines.append(f"| {who} | {r['title']} | {r['due']} | {mark[r['status']]} |")
+        lines.append(f"| {who} | {plain(r['title'])} | {r['due']} | {mark[r['status']]} |")
     n = {k: sum(r["status"] == k for r in rows) for k in mark}
     lines += ["", f"{n['DONE']} of {len(rows)} milestones done, {n['OVERDUE']} overdue."]
     res = ["No official results yet. Tables appear here once runs on the frozen dataset are scored (`make table`)."]
     for split, label in (("test", "Test split"), ("dev", "Dev split (development numbers, not final)")):
         f = root / "results" / f"summary_{split}.md"
         if f.exists() and f.read_text().strip():
-            res = [f"**{label}.** Same questions for every configuration; see `PLAN.md` section 6 for the metric definitions.", "", f.read_text().strip()]
+            res = [f"**{label}.** Same questions for every configuration; see `PLAN.md` section 6 for the metric definitions.", "", plain(f.read_text().strip())]
             break
     readme = root / "README.md"
     text = readme.read_text()
