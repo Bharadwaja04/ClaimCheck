@@ -60,7 +60,33 @@ No official results yet. Tables appear here once runs on the frozen dataset are 
 ## Progress
 
 <!-- PROGRESS:START -->
-Status is generated from the repository: `make progress`, then `python -m claimcheck.progress --update-readme`.
+Generated 2026-10-30 from the repository (`make progress`). Only what is merged and committed counts.
+
+| Owner | Milestone | Due | Status |
+|---|---|---|---|
+| Bharadwaj (P1) | CI workflow on main (runs make test) | 2026-10-23 | done |
+| Bharadwaj (P1) | Own first-stage runs complete on dev (L2: plus constraint filter), frozen data | 2026-10-29 | done |
+| Bharadwaj (P1) | Mid-report written (docs/MID_REPORT.md) | 2026-10-30 | open |
+| Bharadwaj (P1) | Own runs complete on test | 2026-11-12 | open |
+| Bharadwaj (P1) | Final comparison table with Holm-adjusted p | 2026-11-16 | open |
+| Bharadwaj (P1) | Sealed split run once for L0: plain model L4: plus claim checking L8: full system | 2026-11-18 | open |
+| Charan (P2) | Real schemas inspected (docs/SCHEMA_NOTES.md) | 2026-10-23 | done |
+| Charan (P2) | Hand-check of adversarial cases and personas (docs/HANDCHECK.md) | 2026-10-26 | done |
+| Charan (P2) | Data frozen and FROZEN.json committed (all three splits present) | 2026-10-27 | done |
+| Charan (P2) | 60 of 150 claim labels filled | 2026-10-29 | overdue |
+| Charan (P2) | Own first-stage runs complete on dev (L1: plus search tool, L4: plus claim checking), frozen data | 2026-10-29 | overdue |
+| Charan (P2) | All 150 claim labels filled | 2026-11-05 | open |
+| Charan (P2) | 100+ retrieval labels collected | 2026-11-05 | open |
+| Charan (P2) | Judge agreement reported (docs/JUDGE_AGREEMENT.md) | 2026-11-12 | open |
+| Charan (P2) | Own runs complete on test | 2026-11-12 | open |
+| Narsing (P3) | Real model runs; environment pinned (results/ENV.txt mentions vllm) | 2026-10-23 | done |
+| Narsing (P3) | Seconds per call and JSON failure rate reported (docs/SPEED.md) | 2026-10-25 | done |
+| Narsing (P3) | Prompt log started (docs/PROMPT_LOG.md) | 2026-10-27 | done |
+| Narsing (P3) | Own first-stage runs complete on dev (L0: plain model, L3: plus review evidence), frozen data | 2026-10-29 | done |
+| Narsing (P3) | BM25 vs dense Recall@5 and MRR reported (docs/RETRIEVAL_EVAL.md) | 2026-11-02 | open |
+| Narsing (P3) | Own runs complete on test | 2026-11-12 | open |
+
+9 of 21 milestones done, 2 overdue.
 <!-- PROGRESS:END -->
 
 Deadlines: mid-submission Fri 30 Oct 2026 (working system plus first numbers), final Thu 19 Nov 2026.
