@@ -54,7 +54,13 @@ In plain words, the switches are:
 ## Results
 
 <!-- RESULTS:START -->
-No official results yet. Tables appear here once runs on the frozen dataset are scored (`make table`).
+**Dev split (development numbers, not final).** Same questions for every configuration; see `PLAN.md` section 6 for the metric definitions.
+
+| config | n | VSR | action_correctness | adversarial_robustness | avg_first_clarify_turn | avg_llm_calls | claims_scored_frac | constraint_acc_brand | constraint_acc_category | constraint_acc_colour | constraint_acc_material | constraint_acc_price | constraint_violation_free | finish_rate | n_persona | taste_acc_all | taste_acc_rec | unsupported_claim_rate |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| L0: plain model | 68 | 0.147 | 0.779 | 0.333 |  | 1.015 | 1.000 | 1.000 | 0.811 | 0.851 | 0.786 | 0.653 | 0.527 | 1.000 | 8 | 0.375 | 0.375 | 0.697 |
+| L2: plus constraint filter | 68 | 0.265 | 0.897 | 0.500 |  | 1.882 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 8 | 0.500 | 0.500 | 0.800 |
+| L3: plus review evidence | 68 | 0.324 | 0.897 | 0.667 |  | 1.882 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 8 | 0.625 | 0.625 | 0.700 |
 <!-- RESULTS:END -->
 
 ## Progress
