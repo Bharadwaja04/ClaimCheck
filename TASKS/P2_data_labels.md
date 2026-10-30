@@ -64,7 +64,7 @@ Your work counts **only when it is committed and pushed to GitHub by you, from y
    - *Claims:* after the first scored runs exist: `python -m claimcheck.eval.make_label_sheet --results results --split dev --n 150`
      → `labels/claim_labels.csv`. Label `human_label` ∈ {supported, unsupported, contradicted}. **Rule:** FACT claims (price, brand,
      colour, material) are judged against the LISTING line; EXPERIENCE claims (fit, softness, durability, quality, value) **only against the
-     review excerpts** — listing marketing text does not count. "Reviewers disagree" ⇒ contradicted. Not mentioned ⇒ unsupported.
+     review excerpts** — listing marketing text does not count. A clear majority of the reviews that mention the claim decides (support or contradict; the exact numbers are in docs/DECISIONS.md, 2026-10-30); a real split ⇒ insufficient. Not mentioned ⇒ unsupported.
      **Two people label the same 30 rows**; report their agreement (it caps how good any judge can look).
    - *Retrieval:* `python -m claimcheck.eval.retrieval_sheet make --n-listings 40` → label `relevant` (1 if the passage speaks to the claim, either
      way) → `python -m claimcheck.eval.retrieval_sheet collect`. Target ≥ 100 (listing, claim) rows with at least one relevant passage.
