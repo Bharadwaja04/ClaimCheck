@@ -68,14 +68,14 @@ abstain · claims made but none supported ⇒ abstain · else recommend.
 
 | # | Source | What we use it for | Where | Verified? |
 |---|---|---|---|---|
-| 1 | **Amazon Reviews 2023**, category `Amazon_Fashion` (McAuley Lab) | the product catalog + review text = the world the system shops in | https://amazon-reviews-2023.github.io/ — raw files `meta_Amazon_Fashion.jsonl.gz` and `Amazon_Fashion.jsonl.gz` (UCSD host `mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/…`; HF dataset `McAuley-Lab/Amazon-Reviews-2023`, configs `raw_meta_Amazon_Fashion`, `raw_review_Amazon_Fashion`) | Field list verified from the official page; **file names/URLs [UNVERIFIED]** — the authoring workspace could not reach these hosts. Check in a browser. |
+| 1 | **Amazon Reviews 2023**, category `Clothing_Shoes_and_Jewelry` (McAuley Lab) | the product catalog + review text = the world the system shops in | https://amazon-reviews-2023.github.io/ — raw files `meta_Clothing_Shoes_and_Jewelry.jsonl.gz` and `Clothing_Shoes_and_Jewelry.jsonl.gz` (UCSD host `mcauleylab.ucsd.edu/public_datasets/data/amazon_2023/raw/…`; HF dataset `McAuley-Lab/Amazon-Reviews-2023`, configs `raw_meta_Clothing_Shoes_and_Jewelry`, `raw_review_Clothing_Shoes_and_Jewelry`) | Field list verified from the official page; **file names/URLs [UNVERIFIED]** — the authoring workspace could not reach these hosts. Check in a browser. |
 | 2 | **ModCloth + RentTheRunway fit data** (Misra, Wan, McAuley, RecSys 2018) | ground truth for "runs small / true to size / runs large" → validates the claim verifier automatically | https://www.kaggle.com/datasets/rmisra/clothing-fit-dataset-for-size-recommendation | Dataset exists. **Column names [UNVERIFIED]** (taken from a secondary source). Run `01_inspect_schema.py`. |
 | 3 | Adversarial cases (we build) | safety/robustness slice | `data_scripts/05_make_adversarial.py` | n/a |
 | 4 | Simulated shoppers (we build) | taste/memory evaluation with hidden labels | `data_scripts/06_make_personas.py` | n/a |
 
-Why `Amazon_Fashion` and not `Clothing_Shoes_and_Jewelry`: the former is far smaller (fast to stream on Kaggle) and
-already clothing-centric. If it turns out to have too few priced clothing listings (script 01 prints price coverage),
-switch to the larger one — the scripts take any Amazon-2023 category file.
+Why `Clothing_Shoes_and_Jewelry` and not `Amazon_Fashion` (changed 2026-10-24, see `docs/DECISIONS.md`): the plan started with `Amazon_Fashion` because it is
+smaller, but on the real data only about 10% of its products had a parseable price and it gave only 920 to 1,650 usable listings
+(target 3,000 to 5,000). `Clothing_Shoes_and_Jewelry` has about 54% parseable prices. The final catalog is 4,000 adults' everyday clothing listings.
 
 ### 4.2 Real fields we depend on (Amazon 2023 official schema)
 
