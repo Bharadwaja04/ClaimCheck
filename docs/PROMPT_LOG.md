@@ -270,3 +270,197 @@ a judge mistake). Possible tweaks, to decide on the real dev data and against hu
 skip price comparisons ("under $20") because the constraint metrics already check price; allow paraphrases ("office
 casual" supports "suitable for work"); do not split one review-backed phrase into parts the review only implies.
 Real reliability number: `judge_agreement` on Charan's 100–150 human labels.
+
+---
+
+## 2026-10-27 · First check on real dev data (unfrozen, `dev_check`)
+
+**Data:** Charan's Kaggle dataset `maramcharanteja/claimcheck-data` before the freeze (dataset hash "unfrozen"), dev split
+only (68 questions; test and sealed not opened). Configs L3 and L4, dense retriever, git `d4ae839`, then the judge on
+both. Development run only: not an official result.
+
+**Health:** 68/68 questions finished in both configs, no crashes. 15 of 52 EXTRACT replies (29%) and 0 of 383 other
+replies were missing the closing `}`; all parsed after the `llm.py` repair (without it they would be failures).
+
+| | L3 (no verifier) | L4 (verifier) |
+|---|---|---|
+| Recommend / abstain | 52 / 16 | 42 / 26 |
+| LLM calls per question | 1.8 | 4.6 |
+| Judge: recommend answers with ≥1 unsupported/contradicted claim | **45 of 52 (87%)** | **20 of 42 (48%)** |
+| Judge verdicts (supported / unsupported / contradicted) | 204 / 79 / 25 | 169 / 28 / 7 |
+
+Same product in all 42 queries where both recommend. The verifier roughly halves flagged answers (H3 direction), and
+turns 10 L3 recommendations into abstentions (H3's cost side). Whether those 10 abstentions are right needs the gold
+labels; most are constraint and taste questions, so most are probably wrong (over-abstaining).
+
+**Problems found (reading the traces):**
+1. **Judge checks FACT claims against reviews.** Brand and material claims printed by the code from the listing were
+   judged contradicted because a review disagreed: "The shirt is from Liquid Blue brand." (review: "bootleg tees"),
+   "The jacket is Black Leather." / "…Real Lambskin." (review: "completely fake leather"), "The brand is BABEGO."
+   (review: "the shirt I received was … a YITAN brand t-shirt"). PLAN §6 settles FACT claims by the listing, so these
+   are judge errors that fail L4 for text the system took from the listing.
+2. **Both extractors still let opinions through on real answers.** Verifier: 26 of 143 claims look like opinions
+   ("provides good value for the money", "receives high praise for its quality"), 23 judged support and kept in the
+   answer. Judge: "is a stylish option", "is a great gift for the holidays", "is a reliable option", "brings joy" →
+   unsupported, failing the answer.
+3. **Verifier still extracts shop facts, which drives abstentions.** 20 of 143 claims look like listing facts
+   ("made of 100% cotton", "made in the USA or imported", "rated 4.5"), 15 → insufficient. In c0014 and c0098 every
+   claim was a shop fact, so nothing was supported and L4 abstained.
+4. **"Reviewers disagree ⇒ contradict" bites on real reviews.** With 10–100 reviews per product, fit claims ("It
+   fits well") nearly always meet a "runs small" review and become contradict (c0009, c0077, c0080).
+
+**Speed on real dev (`--speed`, L4, 104 calls):** mean 1.14 s/call (median 0.63 s); `select_listing` 3.61 s with
+5,154-character prompts (fixtures: 1.83 s, 1,351 chars). JSON: 0 failures, 8 of 104 replies parsed only after the
+bracket repair (7.7%, all EXTRACT).
+
+**Next (must land before Charan's official L4 run, Wed 28 Oct noon, PLAN §15.4):** judge FACT claims from the
+listing only; stronger opinion and shop-fact rules in both extraction prompts; re-run this check and compare.
+Problem 4 is a labelling rule shared with the human labels, so it is raised with the team rather than changed alone.
+
+### Task 5 · verifier sanity check on ModCloth / RentTheRunway fit labels (26 Oct 2026, run in the same dev_check)
+
+`python -m claimcheck.eval.fit_verifier_eval --data-dir <claimcheck-data> --llm vllm --limit 200` with VERIFY v1:
+
+| Gold label → verifier | support | contradict | insufficient | total |
+|---|---|---|---|---|
+| support | 123 | 25 | 17 | 165 |
+| contradict | 5 | 29 | 1 | 35 |
+
+- Accuracy 0.76 overall, 0.84 when the verifier decides; "insufficient" 9%.
+- **Not broken:** recall is 75% on support and 83% on contradict; balanced accuracy 79% against 50% for a verifier
+  that cannot tell them apart.
+- **Careful with the headline number:** the set is 83% "support", so a verifier that always says support would score
+  0.825 accuracy. Report balanced accuracy or per-class recall, not plain accuracy.
+- Main error: 25 of 165 true "fits" claims judged contradict (15%), the same pattern as problem 4 above (one
+  disagreeing review turns a claim into contradict). The labels are noisy by construction (a review need not repeat
+  its own fit label), so this is a sanity check, not the verifier's quality number (that is judge agreement on
+  human labels).
+
+---
+
+## 2026-10-27 · verify.py EXTRACT → v2.2 · score_claims.py JUDGE → v2, JUDGE_EXTRACT stricter
+
+**What failed:** problems 1–3 of the first real-dev check above (judge using reviews for FACT claims; opinions and
+shop facts getting through both extractors on real answers).
+
+**What changed:**
+- JUDGE v2: FACT claims (price, brand, colour, material, category, rating, size, what the product is) are decided only
+  by the LISTING; "a reviewer saying it is fake, a different brand or a different material does NOT contradict a FACT
+  claim".
+- JUDGE_EXTRACT: explicit skip list for opinions and sales talk ("stylish option", "reliable option", "great gift",
+  "perfect for the holidays", "good value for the money", "worth the price", "brings joy", "a must-have").
+- EXTRACT v2.2 (verifier): shop facts spelled out (fabric content such as "100% cotton", where it is made, sizes
+  offered) and the same opinion list; statements about ratings ("rated 4.5", "receives high praise") skipped.
+- Unchanged: VERIFY v1, signatures, `[[TASK:...]]` first lines, untrusted-data warnings, JSON formats.
+- Not changed (team decision): "reviewers disagree ⇒ contradict" (problem 4, confirmed by task 5).
+
+**Checked offline:** prompts format, markers intact, `make test` 66/67 (Windows-only launch-script test).
+
+### Result after (27 Oct 2026, git `278a717`, same dev_check, fresh Kaggle session)
+
+| Check | Before (v2.1 / judge v1) | After (v2.2 / judge v2) |
+|---|---|---|
+| L4 recommend / abstain | 42 / 26 | 43 / 25 |
+| L3 / L4 answers with ≥1 flagged claim | 45/52 · 20/42 | 41/52 · 18/43 |
+| Fact claims (brand/material) judged contradicted in L4 | 5 | 2 |
+| Judge flags on opinion-like claims (L3 · L4) | 24 · 11 | 20 · 9 |
+| Opinion-like claims the verifier kept | 23 | 20 |
+| Shop-fact-like claims sent to the verifier | 20 | 23 |
+| EXTRACT replies missing `}` | 15/52 | 14/52 |
+| Crashes | 0 | 0 |
+
+**Reading:** small gains only. The judge fact rule helped (5 → 2), but the 7B model mostly ignores the longer skip
+lists: claims listed word for word in the prompt still come out ("The dress is made of 100% cotton.", "It is made in
+the USA or imported.", "They are a great gift for the holidays.", "It offers great value for money."). Of the 9 L4
+abstentions that L3 answered, 4 (c0014, c0098, c0009, p005) are driven by shop-fact claims that come back
+insufficient. Prompt wording has reached its limit here.
+
+**Next (v2.3, proposed):** filter in code after extraction, the same way for every run: in `verify.extract_claims`
+drop shop facts, opinions and statements about reviews; in `score_claims.judge_claims` drop opinions only (the judge
+must still check facts and review statements). Deterministic, testable offline, signatures unchanged.
+
+Run-to-run variation (v1 problem 4) means small differences are noise; look at the counts above, not single queries.
+
+---
+
+## 2026-10-27 · v2.3 · claim filter in code (`verify.claim_kind`)
+
+**What failed:** v2.2's prompt lists were mostly ignored by the 7B model (see the v2.2 table).
+
+**What changed (code, not prompts):**
+- `verify.claim_kind(text)` sorts a claim into `opinion` (sales talk, statements about the shopper's request),
+  `reviews` (about reviews or ratings), `fact` (shop facts the listing settles: fabric content, "made in", price,
+  brand, rating, colour-only claims) or `experience`. Regex patterns, tuned on all 704 claims (171 verifier, 533
+  judge) extracted in the two real-dev runs of 26/27 Oct.
+- `extract_claims` (verifier) keeps only `experience` claims, then applies the 6-claim limit.
+- `score_claims.judge_claims` drops only `opinion` claims; the judge still checks shop facts and review statements.
+- Prompts unchanged (EXTRACT v2.2, JUDGE v2); signatures unchanged.
+
+**Checked offline on the saved real-dev claims:**
+- Verifier claims: 89 experience · 29 opinion · 25 reviews · 28 fact. Hand-read every dropped claim; kept-as-experience
+  examples: "These shorts fit great.", "It is made from hypoallergenic, light, and warm alpaca wool." (mixed claims with
+  an experience word stay). Dropped: "It is made of 100% cotton for comfort." (fabric percentage wins), "It fits your
+  budget.", "Multiple reviews praise their fit.", "The shirt is from GAP.".
+- Known limits: occasion claims like "perfect for the gym" count as opinion; "The sweater provides excellent warmth and
+  is a great alternative to cashmere." is dropped whole although half of it is experience.
+- Estimated effect, re-applying the filter to the 27 Oct L4 run (same verdicts, same policy): L4 recommend/abstain
+  43/25 → 45/23 (c0014, c0098, p021 no longer abstain; c0076 now abstains because its only supported claim was the
+  review statement "Some customers have reported issues with sizing and fit."). Judge, opinion claims removed: flagged
+  answers L3 41/52 → 37/52, L4 18/43 → 15/43. The real run can differ: filtering before the 6-claim limit leaves room
+  for more experience claims.
+- `make test` 66/67 (Windows-only launch-script test).
+
+### Result after (28 Oct 2026, dev_check L3 + L4, git `213f3e1` = v2.3 + v2.4, frozen data `1864cbd28f01c87d`)
+
+| Check | v2.2 (27 Oct) | v2.3 + v2.4 (28 Oct) |
+|---|---|---|
+| L4 recommend / abstain | 43 / 25 | 46 / 22 |
+| L3 / L4 answers with ≥1 flagged claim | 41/52 (79%) · 18/43 (42%) | 42/60 (70%) · 14/46 (30%) |
+| Verifier claims that are opinion / reviews / fact | 20+ / 25 / 23 | 0 / 0 / 0 (all 95 are experience; the code filter guarantees it) |
+| Judge flags on opinion-like claims (L3 · L4) | 20 · 9 | 0 · 0 (opinion claims are dropped in code before judging) |
+| Crashes | 0 | 0 |
+
+**Not a clean before/after:** the v2.2 runs used Charan's dev data before the freeze (L3 recommended 52); this run uses
+the frozen data (L3 recommends 60, the same 60/8 as the official L3 run). Read the percentages, not the raw counts.
+
+**What the run shows:**
+- L3 is unchanged by v2.3/v2.4 (it never verifies). Its 60/8 matches the official L3 run: the two Kaggle sessions
+  agreed on every action and every chosen product (68/68) this time.
+- L4 verifier: 95 claims (57 support · 10 contradict · 28 insufficient), about 4.2 model calls and 4.3 s per question.
+- L4 abstains 22: 8 have no candidate that passes the constraints (the same 8 as L3), 14 made claims of which none was
+  supported. Re-including fabric-plus-comfort claims (v2.4) did not push L4 towards abstaining (25 → 22).
+- Judge, all claims: L3 325 claims (242 supported · 35 contradicted · 48 unsupported); L4 186 (164 · 12 · 10). The
+  flagged L4 claims are experience (15) and shop facts (7); none is a review or opinion statement.
+- Speed on the frozen data: 1.46 s per call, 0 unreadable JSON replies (docs/SPEED.md). The fit-label check ran in the
+  same session, but only its printed lines were in the log, not in the downloaded files, so it is not repeated here.
+
+## 2026-10-27 · v2.4 · `claim_kind`: fit/feel words beat a fabric percentage
+
+**What failed:** in v2.3 any claim with a percentage was a shop `fact`, so the verifier never checked the experience
+half of a mixed claim. Found by running `claim_kind` over every sentence of the official L0/L3 dev answers (27 Oct,
+text the patterns were not tuned on): "This Milumia shirt fits true to size and is made of 100% Polyester, ensuring a
+comfortable and true-to-size fit." was dropped as a fact.
+
+**What changed (code only; prompts and signatures unchanged):**
+- New `_FIT_FEEL` list (fit, true to size, runs small/large, sizing, soft, comfort(able), stretch, breathable, warm,
+  itchy, see-through, shrink, feel). A claim with a percentage is `fact` only when it has none of these words; otherwise
+  the usual rule applies (shop-fact words without any experience word → `fact`, else `experience`).
+- "light", "large", "size", "washable" are deliberately not in `_FIT_FEEL`: next to a percentage they are listing facts
+  ("light blue, 100% polyester", "100% cotton, machine washable").
+- `_OPINION` also catches "fits / meets the … requirement(s)" ("fits the red color requirement perfectly" had become
+  `experience` with the new rule).
+- `tests/test_verify.py`: 13 `claim_kind` cases taken from the real runs.
+
+**Checked offline:**
+- Saved real-dev claims (the 648 unique claims of the 26/27 Oct dev_check runs; 171 verifier, 533 judge): only 2
+  change, both verifier claims, fact → experience: "It is made from a comfortable blend of 60% cotton and 40%
+  polyester." (c0096) and "It is made of 100% cotton for comfort." (a001). Both got `insufficient` when they were
+  verified in the 26/27 Oct L4 runs and L4 still recommended, so no L4 action should change on these. Judge claims:
+  0 changes (the judge only drops `opinion`, and no saved claim became opinion).
+- Official L0/L3 answer sentences (321): 22 change: 19 fact → experience (all comfort / softness / true-to-size
+  statements next to a fabric percentage, read by hand: correct), 3 → opinion ("meets the white denim requirement",
+  "fits the red color requirement", "well-suited for your requirements"). These are whole sentences; the verifier sees
+  the shorter extracted claims, so the real effect is smaller.
+- Side note: fabric-plus-comfort claims came back `insufficient` both times, so re-including them adds verifier calls
+  but rarely support; watch whether they push L4 towards abstaining in the next dev_check.
+- `make test`: 82 passed, 1 skipped (Windows-only launch-script test).
