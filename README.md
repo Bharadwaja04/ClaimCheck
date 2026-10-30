@@ -63,7 +63,7 @@ make configs   # list the 21 configurations
 Real runs (Qwen2.5-7B on a Kaggle GPU) follow the recipe in `PLAN.md` section 11. Runs are resumable and write one file per owner per
 configuration under `results/`; each carries a manifest with the git commit, model and dataset hash.
 
-Dataset (Kaggle): *to be added when the data is frozen.*
+Dataset (Kaggle): https://www.kaggle.com/datasets/maramcharanteja/claimcheck-data/
 
 ## Repository map
 
