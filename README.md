@@ -59,8 +59,10 @@ In plain words, the switches are:
 | config | n | VSR | action_correctness | adversarial_robustness | avg_first_clarify_turn | avg_llm_calls | claims_scored_frac | constraint_acc_brand | constraint_acc_category | constraint_acc_colour | constraint_acc_material | constraint_acc_price | constraint_violation_free | finish_rate | n_persona | taste_acc_all | taste_acc_rec | unsupported_claim_rate |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | L0: plain model | 68 | 0.147 | 0.779 | 0.333 |  | 1.015 | 1.000 | 1.000 | 0.811 | 0.851 | 0.786 | 0.653 | 0.527 | 1.000 | 8 | 0.375 | 0.375 | 0.697 |
+| L1: plus search tool | 68 | 0.250 | 0.765 | 0.500 |  | 2.000 | 1.000 | 1.000 | 0.907 | 0.917 | 0.857 | 0.660 | 0.600 | 1.000 | 8 | 0.375 | 0.375 | 0.612 |
 | L2: plus constraint filter | 68 | 0.265 | 0.897 | 0.500 |  | 1.882 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 8 | 0.500 | 0.500 | 0.800 |
 | L3: plus review evidence | 68 | 0.324 | 0.897 | 0.667 |  | 1.882 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 8 | 0.625 | 0.625 | 0.700 |
+| L4: plus claim checking | 68 | 0.544 | 0.706 | 0.500 |  | 4.118 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 8 | 0.500 | 0.800 | 0.277 |
 <!-- RESULTS:END -->
 
 ## Progress
@@ -72,7 +74,7 @@ Generated 2026-10-30 from the repository (`make progress`). Only what is merged 
 |---|---|---|---|
 | Bharadwaj (P1) | CI workflow on main (runs make test) | 2026-10-23 | done |
 | Bharadwaj (P1) | Own first-stage runs complete on dev (L2: plus constraint filter), frozen data | 2026-10-29 | done |
-| Bharadwaj (P1) | Mid-report written (docs/MID_REPORT.md) | 2026-10-30 | open |
+| Bharadwaj (P1) | Mid-report written (docs/MID_REPORT.md) | 2026-10-30 | done |
 | Bharadwaj (P1) | Own runs complete on test | 2026-11-12 | open |
 | Bharadwaj (P1) | Final comparison table with Holm-adjusted p | 2026-11-16 | open |
 | Bharadwaj (P1) | Sealed split run once for L0: plain model L4: plus claim checking L8: full system | 2026-11-18 | open |
@@ -80,7 +82,7 @@ Generated 2026-10-30 from the repository (`make progress`). Only what is merged 
 | Charan (P2) | Hand-check of adversarial cases and personas (docs/HANDCHECK.md) | 2026-10-26 | done |
 | Charan (P2) | Data frozen and FROZEN.json committed (all three splits present) | 2026-10-27 | done |
 | Charan (P2) | 60 of 150 claim labels filled | 2026-10-29 | overdue |
-| Charan (P2) | Own first-stage runs complete on dev (L1: plus search tool, L4: plus claim checking), frozen data | 2026-10-29 | overdue |
+| Charan (P2) | Own first-stage runs complete on dev (L1: plus search tool, L4: plus claim checking), frozen data | 2026-10-29 | done |
 | Charan (P2) | All 150 claim labels filled | 2026-11-05 | open |
 | Charan (P2) | 100+ retrieval labels collected | 2026-11-05 | open |
 | Charan (P2) | Judge agreement reported (docs/JUDGE_AGREEMENT.md) | 2026-11-12 | open |
@@ -92,7 +94,7 @@ Generated 2026-10-30 from the repository (`make progress`). Only what is merged 
 | Narsing (P3) | BM25 vs dense Recall@5 and MRR reported (docs/RETRIEVAL_EVAL.md) | 2026-11-02 | open |
 | Narsing (P3) | Own runs complete on test | 2026-11-12 | open |
 
-9 of 21 milestones done, 2 overdue.
+11 of 21 milestones done, 1 overdue.
 <!-- PROGRESS:END -->
 
 Deadlines: mid-submission Fri 30 Oct 2026 (working system plus first numbers), final Thu 19 Nov 2026.
