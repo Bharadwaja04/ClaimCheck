@@ -6,6 +6,8 @@ Memory is a small JSON record per shopper, NOT a vector store.
 """
 from __future__ import annotations
 
+import re
+
 from .llm import LLMClient
 from .schemas import TasteProfile
 from .textutil import detect_categories, tokenize
@@ -36,6 +38,7 @@ Reply with ONLY JSON: {{"likes":[],"dislikes":[],"style_notes":[],"occasion":nul
 DEFAULT_QUESTION = "What is the occasion, and what style do you like?"
 _NO_OCCASION = frozenset(("", "null", "none", "n/a", "na", "unknown", "unspecified", "not specified"))
 _OCCASION_WORDS = frozenset("gym everyday party work office wedding beach date vacation travel running yoga".split())
+_FOR_OCCASION = re.compile(r"\bfor (?:the |a |an |my )?(" + "|".join(sorted(_OCCASION_WORDS)) + r")\b", re.I)
 
 
 def _known(p: TasteProfile) -> str:
@@ -83,8 +86,9 @@ def update_taste(llm: LLMClient, profile: TasteProfile, message: str) -> TastePr
     occasion = data.get("occasion")
     occasion = occasion.strip() if isinstance(occasion, str) and occasion.strip().lower() not in _NO_OCCASION else None
     new_likes, new_dislikes = merge([], data.get("likes")), merge([], data.get("dislikes"))
-    if not occasion:      # the word stays in likes as well: rerank_with_taste only reads likes and style notes
-        occasion = next((w for x in new_likes for w in tokenize(x) if w in _OCCASION_WORDS), None)
+    if not occasion:      # the model missed "gym" and "everyday" with both prompt versions; a word in likes stays there
+        said = _FOR_OCCASION.search(message or "")
+        occasion = said.group(1).lower() if said else next((w for x in new_likes for w in tokenize(x) if w in _OCCASION_WORDS), None)
     try:
         conf = float(data.get("confidence", profile.confidence))
     except (TypeError, ValueError):

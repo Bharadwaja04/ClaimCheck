@@ -12,8 +12,11 @@ from .schemas import Listing
 
 MIN_RATING_GAP = 0.1
 MIN_COUNT_RATIO = 2
+# two samples of 15 reviews of the SAME product differ by 0.31 on average, and by 1.0 or more on 8% of aspects (5 Nov dev
+# check), so only a gap above that noise is worth telling the shopper
 MIN_ASPECT_MENTIONS = 3
-MIN_ASPECT_GAP = 0.5
+MIN_ASPECT_GAP = 1.0
+MAX_ASPECTS = 2
 
 
 def _differences(a: Listing, b: Listing, aspects_a, aspects_b) -> list:
@@ -30,11 +33,13 @@ def _differences(a: Listing, b: Listing, aspects_a, aspects_b) -> list:
         elif b.rating_number >= MIN_COUNT_RATIO * a.rating_number:
             out.append(f"has fewer ratings ({a.rating_number} vs {b.rating_number})")
     theirs = {x.aspect: x for x in aspects_b or []}
+    gaps = []
     for x in aspects_a or []:
         y = theirs.get(x.aspect)
         if y and min(x.n_mentions, y.n_mentions) >= MIN_ASPECT_MENTIONS and abs(x.sentiment - y.sentiment) >= MIN_ASPECT_GAP:
-            word = "better" if x.sentiment > y.sentiment else "worse"
-            out.append(f"has {word} reviews on {x.aspect}")
+            gaps.append((abs(x.sentiment - y.sentiment), x.aspect, "better" if x.sentiment > y.sentiment else "worse"))
+    for _, aspect, word in sorted(gaps, key=lambda g: -g[0])[:MAX_ASPECTS]:
+        out.append(f"has {word} reviews on {aspect}")
     return out
 
 

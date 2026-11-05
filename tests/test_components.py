@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from claimcheck.aspects import extract_aspects
-from claimcheck.eval.component_check import invented_numbers, main
+from claimcheck.eval.component_check import main
 from claimcheck.llm import LLMClient
 from claimcheck.eval.score_claims import judge_run
 from claimcheck.schemas import AspectSentiment, Listing, ReviewPassage, TasteProfile
@@ -88,6 +88,18 @@ def test_vague_requests_reach_the_model(message):
     assert clarify_check(Fake({"vague": True, "question": "Which occasion?"}), message, TasteProfile()) == (True, "Which occasion?")
 
 
+# the three dev shoppers whose occasion the model missed with both prompt versions
+@pytest.mark.parametrize("message, occasion", [
+    ("I need a new jacket for everyday", "everyday"),
+    ("I need a new shirt for the gym", "gym"),
+    ("I need a new shorts for the gym", "gym"),
+    ("I want this to work well", None),
+    ("Need something up to date", None),
+])
+def test_taste_reads_the_occasion_from_the_message(message, occasion):
+    assert update_taste(Fake({"occasion": None}), TasteProfile(), message).occasion == occasion
+
+
 def test_taste_finds_an_occasion_left_in_likes_and_keeps_the_like():
     p = update_taste(Fake({"likes": ["gym", "breathable"], "occasion": None}), TasteProfile(), "hi")
     assert p.occasion == "gym" and "gym" in p.likes
@@ -104,12 +116,20 @@ def test_tradeoff_states_the_comparison_the_right_way_round():
     assert "costs $5.00 less" in explain_tradeoff(Fake({}), B, A) and "rated higher" in explain_tradeoff(Fake({}), B, A)
 
 
-def test_tradeoff_uses_only_aspects_with_enough_mentions():
+def test_tradeoff_uses_only_aspects_above_the_noise():
     good = AspectSentiment(listing_id="a", aspect="fit", sentiment=0.8, n_mentions=5)
     bad = AspectSentiment(listing_id="b", aspect="fit", sentiment=-0.5, n_mentions=4)
     few = AspectSentiment(listing_id="b", aspect="fit", sentiment=-0.5, n_mentions=1)
+    close = AspectSentiment(listing_id="b", aspect="fit", sentiment=0.2, n_mentions=5)
     assert "better reviews on fit" in explain_tradeoff(Fake({}), A, B, [good], [bad])
     assert "reviews on fit" not in explain_tradeoff(Fake({}), A, B, [good], [few])
+    assert "reviews on fit" not in explain_tradeoff(Fake({}), A, B, [good], [close])
+
+
+def test_tradeoff_names_at_most_two_aspects():
+    mine = [AspectSentiment(listing_id="a", aspect=x, sentiment=1.0, n_mentions=5) for x in ("fit", "fabric", "style")]
+    other = [AspectSentiment(listing_id="b", aspect=x, sentiment=-1.0, n_mentions=5) for x in ("fit", "fabric", "style")]
+    assert explain_tradeoff(Fake({}), A, B, mine, other).count("reviews on") == 2
 
 
 def test_tradeoff_with_no_difference_says_nothing():
@@ -127,13 +147,6 @@ def test_judge_does_not_judge_the_tradeoff_note():
     cat = SimpleNamespace(listings={"a": A}, reviews={})
     judge_run(Judge({}), cat, {"action": "recommend", "final_listing_id": "a", "final_text": "I recommend it. Trade-off: Compared with B, this one costs less."})
     assert "I recommend it." in seen[0] and "costs less" not in seen[0]
-
-
-def test_invented_numbers():
-    a = Listing(listing_id="a", title="Shirt 2 Pack", price=12.5, avg_rating=4.5, rating_number=100)
-    b = Listing(listing_id="b", title="Tee", price=9.0, avg_rating=4.0, rating_number=20)
-    assert invented_numbers("A costs 12.5, rated 4.5 by 100, a 2 pack.", a, b) == []
-    assert invented_numbers("A is 30 percent softer.", a, b) == ["30"]
 
 
 def test_component_check_runs_on_the_fixtures(tmp_path, capsys):

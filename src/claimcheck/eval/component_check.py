@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from collections import defaultdict
 
 from ..aspects import MAX_REVIEWS, extract_aspects
@@ -20,7 +19,6 @@ from ..tradeoff import explain_tradeoff
 N_ASPECT_LISTINGS = 40
 N_COVERAGE_LISTINGS = 15
 N_TRADEOFFS = 20
-_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 
 def check_clarify(llm, queries: list):
@@ -67,11 +65,6 @@ def _mean_stars(reviews: list):
     return sum(stars) / len(stars) if stars else None
 
 
-def invented_numbers(note: str, a, b) -> list:
-    known = set(_NUMBER.findall(f"{a.title} {a.price} {a.avg_rating} {a.rating_number} {b.title} {b.price} {b.avg_rating} {b.rating_number}"))
-    return [n for n in _NUMBER.findall(note or "") if n not in known]
-
-
 def check_tradeoff(llm, cat, l4_runs: list):
     done = 0
     for run in l4_runs:
@@ -83,8 +76,7 @@ def check_tradeoff(llm, cat, l4_runs: list):
         asp_b = extract_aspects(llm, b.listing_id, cat.reviews.get(b.listing_id, []), None)
         note = explain_tradeoff(llm, a, b, asp_a, asp_b)
         yield {"part": "tradeoff", "query_id": run["query_id"], "a": {"title": a.title, "price": a.price, "rating": a.avg_rating},
-               "b": {"title": b.title, "price": b.price, "rating": b.avg_rating}, "note": note,
-               "invented_numbers": invented_numbers(note, a, b)}
+               "b": {"title": b.title, "price": b.price, "rating": b.avg_rating}, "note": note}
         done += 1
         if done >= N_TRADEOFFS:
             return
@@ -140,11 +132,9 @@ def report(rows: list) -> None:
     if gaps:
         print(f"  aspects in both: {len(gaps)}, mean gap {sum(gaps) / len(gaps):.2f}, opposite sign {opposite}")
     t = by["tradeoff"]
-    print(f"\n## Trade-off, {len(t)} pairs; no note on {sum(not r['note'] for r in t)}; numbers not in the facts on "
-          f"{sum(bool(r['invented_numbers']) for r in t)}")
+    print(f"\n## Trade-off, {len(t)} pairs; no note on {sum(not r['note'] for r in t)}")
     for r in t:
-        print(f"  {r['query_id']} A ${r['a']['price']} {r['a']['rating']} | B ${r['b']['price']} {r['b']['rating']} | "
-              f"{r['note']} | invented: {r['invented_numbers']}")
+        print(f"  {r['query_id']} A ${r['a']['price']} {r['a']['rating']} | B ${r['b']['price']} {r['b']['rating']} | {r['note']}")
 
 
 def main(argv=None) -> None:

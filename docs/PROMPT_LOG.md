@@ -645,15 +645,29 @@ stored, injected reviews shown to aspects.
 **Checked offline:** 172 tests pass, 1 skipped. On dev: all 11 wrong asks are now stopped before the model; a015 ("Cardigans" is not in the category list) still
 reaches the model, as it did in the run. **Aspects and taste v1 have not run on the real model yet.**
 
-### Result after (to fill in from the next component check)
+### Result after (5 Nov 2026, component check, git `094dbb8`, frozen data)
 
 | Check | v0 | v1 |
 |---|---|---|
-| Aspects: different results on 38 listings | 2 | |
-| Aspects: correlation of mean sentiment with star rating | not meaningful | |
-| Aspects: top 15 against another 15, mean gap | not meaningful | |
-| Clarify: asked on vague (of 5) | 5 | |
-| Clarify: asked wrongly (of 63) | 11 | |
-| Taste: occasion found (of 8) | 5 | |
-| Taste: "nothing flashy" kept in dislikes | no | |
-| Trade-off: comparison backwards | many of 20 | |
+| Aspects: different results on 38 listings | 2 | **37** (1 listing returned nothing) |
+| Aspects: correlation of mean sentiment with star rating | not meaningful | **0.56** |
+| Clarify: asked on vague (of 5) | 5 | **5** |
+| Clarify: asked wrongly (of 63) | 11 | **0** |
+| Taste: occasion found (of 8) | 5 | 5 from the model, **8 with the follow-up below** |
+| Taste: "nothing flashy" kept in dislikes | no | **yes** |
+| Trade-off: comparison backwards | many of 20 | **0** (written by code) |
+
+**Aspects: is 15 reviews enough? (the brief's question)** Most-helpful 15 against another 15, on 15 listings with many
+reviews: 97 aspects appear in both, mean gap 0.31 on the -1 to +1 scale (median 0.17), opposite sign on 10, gap of 1.0 or
+more on 8. The overall picture is mostly stable, but one aspect of one product is not reliable: B000P50VWM style is -0.78
+on the helpful reviews and +0.50 on the others. The model's counts are also rough, and some look too perfect (B0BDFCVJYF
+is +1.0 on everything at a 3.5 star rating). Kept at 15, because more reviews means longer prompts; treat differences
+under about 1.0 as noise.
+
+**Follow-ups, code only, checked by tests, not re-run on the model:**
+- Taste: the model still left "gym" and "everyday" out, and now also out of likes. The occasion is read from the message
+  ("for the gym", "for everyday"). p001, p005 and p009 are covered by tests using their real first messages.
+- Trade-off: with a 0.5 gap, notes listed up to 5 aspects, most of them within the noise above. Now a gap of 1.0 or more
+  (exceeded by 8% of same-product pairs), at most 2 aspects.
+
+**Not measured:** whether aspects, taste or clarify raise VSR or taste accuracy. That needs the L5 to L8 runs.
