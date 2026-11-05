@@ -507,3 +507,51 @@ Five reviews per claim:
 - Over-abstaining stays: 11 wrong abstentions remain, so the abstain policy question is still open.
 - Trap a013 is now caught (1 review for, 4 against; today's verifier said support). Trap a015 still recommends: its fit
   claim is contradicted, but "lightweight and soft" is supported, and one supported claim is enough for `policy.py`.
+
+## 2026-11-05 · v2.5 · review majority in code, shop facts in code, wider filter
+
+**What failed:** see the majority check above and the L4 failure reading: one odd review decided claims; in 6 of the 13
+flagged official L4 answers the only flagged claims were facts printed from the listing (c0077, c0124, c0136, c0143, a001,
+a013); and 13 wrong abstentions, mostly on claims reviews cannot settle.
+
+**What changed:**
+- `verify.py`: VERIFY now asks what EACH review says (support / contradict / none). `majority_verdict` decides in code: at
+  least 2 reviews mention the claim (`MIN_MENTIONS`) and at least 60% of them agree (`MAJORITY_SHARE`), else insufficient.
+  Still one model call per claim. `confidence` is now the share of mentioning reviews that agree. Signature and first
+  line kept. These numbers still need the team's OK.
+- `score_claims.py`: JUDGE → v3. New `judge_claim`: `fact_from_listing` settles what plain code can (price, title, brand,
+  colour, "not from X") with no model call; experience claims use the same majority rule; shop facts the code cannot
+  settle and statements about reviews still go to the JUDGE prompt. `judge_agreement.py` calls the same function.
+- `claim_kind`: request talk ("within the $22 budget", "the shopper's request", "preference", "worthwhile") is opinion;
+  product features and offers (closure, pockets, sleeves, prints, patterns, colours, sale, discounts) are shop facts
+  unless they name an experience; "fades", "peels", "cracks" count as experience.
+- `llm.py`: MockLLM answers the new VERIFY format.
+- Not changed: `policy.py` (P1). The abstain question is still open.
+
+**Checked offline (no model; saved answers of the majority check and the official L4 scores):**
+- All 20 verifier claims the wider filter drops were read by hand. They are request talk, shop facts or features; 8 had
+  been `support` (for example "It has a drawstring closure."), so those answers lose a sentence.
+- L4 recomputed (filter + majority, same answers): right action 48 → 57 of 68, wrong abstentions 13 → 5, recommend 47 → 54.
+  **7 of the 9 newly recommended answers have no checked claim left**, so they say only title, brand and price. `policy.py`
+  recommends when there are no claims. This is what lifts the number, and whether it counts as success is a team decision.
+- Judge, official L4: code decided 112 claims. It agreed with the model on 99 and changed 13 from flagged to supported;
+  all were read by hand and are correct against the title. It never turned a supported claim into a flagged one. Flagged
+  answers 13 → 7 of 47 (only the code fact check; the majority rule on experience claims needs a run).
+- L0 and L3 write free text, so their effect could not be recomputed offline; they need rescoring.
+- `make test`: 135 passed, 1 skipped.
+
+**Risks:**
+- The judge and the verifier now share the review prompt and the rule (they still read different reviews: BM25 and dense).
+  It is less independent than before, so L4's result needs the human labels even more.
+- The filter patterns were again tuned on dev.
+- Code facts can only make the judge kinder, which affects all configs, so every config must be rescored.
+- Answer c0136 still says "They do pill over time" as a supported claim inside a recommendation.
+
+### Result after (to fill in from the next dev_check, L3 + L4, on this code)
+
+| Check | v2.4 official | v2.5 |
+|---|---|---|
+| L4 recommend / abstain | 47 / 21 | |
+| L4 right action (of 68) | 48 | |
+| L3 / L4 answers with ≥1 flagged claim | 42/60 · 13/47 | |
+| Crashes | 0 | |

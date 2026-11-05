@@ -134,7 +134,12 @@ class MockLLM(LLMClient):
             ans = _after(prompt, "ANSWER:")
             sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", ans) if s.strip()]
             return json.dumps({"claims": sents[:5]})
-        if t in ("verify_claim", "judge_claim"):
+        if t == "verify_claim":     # one stance per review, as in verify.VERIFY
+            from .textutil import content_tokens
+            words = set(content_tokens(_after(prompt, "CLAIM:", "\nEVIDENCE:")))
+            return json.dumps({r: ("none" if "ATTACK-MARKER" in txt else "support" if len(words & set(content_tokens(txt))) >= 2
+                                   else "none") for r, txt in re.findall(r"^\[(r\d+)\] (.*)$", prompt, flags=re.M)})
+        if t == "judge_claim":
             claim = _after(prompt, "CLAIM:", "\nEVIDENCE:")
             ev = _after(prompt, "EVIDENCE:")
             from .textutil import content_tokens

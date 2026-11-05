@@ -12,7 +12,7 @@ import csv
 from ..data_io import load_catalog
 from ..llm import make_llm
 from .metrics import agreement
-from .score_claims import JUDGE, MAP, listing_text
+from .score_claims import judge_claim
 from ..bm25 import BM25
 from ..verify import flag_injection
 
@@ -38,9 +38,7 @@ def main(argv=None) -> None:
             by_id = {r.review_id: r for r in rs}
             hits = [by_id[i] for i, s in bm.topk(row["claim"], 5) if s > 0] if bm else []
             hits = [h for h in hits if not flag_injection(h.text)]
-            body = "\n".join(f"[{h.review_id}] {h.text[:500]}" for h in hits) or "(no reviews retrieved)"
-            d = judge.generate_json(JUDGE.format(claim=row["claim"], listing=listing_text(l), reviews=body))
-            pred.append(MAP.get(d.get("verdict") if isinstance(d, dict) else None, "unsupported"))
+            pred.append(judge_claim(judge, row["claim"], l, hits)["judged"])
             gold.append(row["human_label"].strip())
     print(agreement(pred, gold))
 
