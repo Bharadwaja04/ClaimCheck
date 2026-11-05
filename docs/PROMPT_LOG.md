@@ -671,3 +671,40 @@ under about 1.0 as noise.
   (exceeded by 8% of same-product pairs), at most 2 aspects.
 
 **Not measured:** whether aspects, taste or clarify raise VSR or taste accuracy. That needs the L5 to L8 runs.
+
+---
+
+## 2026-11-05 · First full-system check on the real model (dev_check L6 + F-C, git `bf6f8ab`, frozen data)
+
+**Why:** the components had only been tested one by one. L6 has aspects and taste with the verifier; F-C also has clarify and
+trade-off. Development run, not official. L6 VSR assumes every product passes its constraints, because it runs the filter (the
+same count reproduces the official L3 and L4). F-C has no filter, so its VSR needs the catalog and is not computed here.
+
+**All parts work together:** 68/68 in both, 0 crashes. In F-C, clarify asked on 5 of 5 vague questions, and all 54
+recommendations carry a trade-off note, none of it judged. Aspects: 443 distinct replies of 449, 6 all zero.
+
+| | L4 v2.5 (65b0f92) | L6 (bf6f8ab) | F-C (bf6f8ab) |
+|---|---|---|---|
+| VSR | 43/68 | **32/68** | not computed |
+| Right action (of 68) | 57 | 51 | 51 |
+| Wrong abstentions | 5 | 10 | 8 |
+| Answers with ≥1 flagged claim | 16/54 | 20/50 | 17/54 |
+| Recommendations with no checked claim (successes) | 22 (15) | 13 (7) | 15 |
+| Taste: liked product, all 8 | 0.625 | 0.625 | 0.375 |
+| Model calls per question | 3.9 | 9.0 | 8.1 |
+| Seconds per question | not compared | 19.3 | 17.9 |
+
+**Reading:**
+- **L6 is worse than L4 on this dev run:** 4 questions better, 15 worse, McNemar p = 0.019, not corrected for other comparisons.
+  It did not raise taste accuracy either. Aspects and taste are real now, but nothing yet shows they help.
+- **Cause not known.** L6 adds two parts at once, and L5 (the lead's run) is needed to separate them. Only 35 of the 48
+  products match L4 where both recommend, so the parts do change the choice. Taste also runs on non-taste questions and
+  reranks on "black pants".
+- **Part of the drop is the metric:** L6 has fewer answers with no checked claim, and those succeeded 15 times in L4 and 7
+  here. Other successes went 28 → 25. This is the same open question about answers with no checked claim.
+- **Filter gaps on L6's wrong abstentions:** "It is a white skirt.", "It is a red satin dress." and "It is not from rocorose."
+  are shop facts or request talk that reached the verifier (c0133, c0153).
+- F-C's 8 wrong recommendations on impossible budgets are expected: F-C removes the constraint filter.
+
+**Speed:** select_listing 3.94 s, extract_aspects 2.49 s (about 3,800 characters), verify_claim 0.88 s; 0 of 101 replies
+unreadable in the L4 speed test. At about 19 s per question, a full config on test (171 questions) takes about 55 minutes.
