@@ -605,3 +605,55 @@ All 254 stance replies were read in full, with no retries. L3 keeps the same act
 - **Verifier and judge can still disagree:** a002 "fits well" is supported on the verifier's reviews (dense) and split
   on the judge's (BM25). Same for p005 and c0140.
 - **Remaining wrong actions (11):** 5 vague questions (L4 has no clarifying step), 5 wrong abstentions, trap a015.
+
+---
+
+## 2026-11-05 · aspects, taste, clarify, trade-off · first real-model check, then v1
+
+**Data:** `eval/component_check.py` on dev only, Kaggle, git `bd6a7fb`, frozen data (log kept outside the repo). Code fixes
+already in that run: `vague: "false"` read as true, empty question, style notes unknown to clarify, `occasion: "null"`
+stored, injected reviews shown to aspects.
+
+### What failed (v0, read one by one)
+
+1. **Aspects were fake.** 36 of 38 listings returned exactly `fit -0.6 (4 mentions)`, the example in the prompt; the other
+   2 were `fit +0.6 (4)`. Ratings ran from 3.3 to 4.9 with the same result. The coverage question (top 15 reviews against
+   another 15) got the same copy on 14 of 15 listings, so it says nothing yet. L5 to L8 would have shown this to the
+   selector, and trade-off notes repeated it ("a slightly better fit").
+2. **Clarify over-asked.** It asked on all 5 vague questions, and wrongly on 11 of 63 others, all naming a product ("I want
+   a shirt under $16", "Recommend a black dress below $1"). The right action there is not to ask.
+3. **Taste missed occasions and dislikes.** Party was found, but "gym" and "everyday" went into likes with occasion null
+   (3 of 8 shoppers). "nothing flashy" (p001) was lost. Style notes were always empty.
+4. **Trade-off got the comparison backwards.** "gains a higher rating" at 3.8 against 4.2 (c0001); "gains ... a higher
+   rating, but gives up ... a higher rating" (c0003, c0027, c0051); "lower price" at the same time as a "higher price
+   point" for the cheaper item (c0025); "higher quality material" with nothing behind it (c0017, c0043). 2 of 20 had
+   numbers not in the facts, and one of those, $3.15, was a correct subtraction.
+
+### What changed
+
+- `aspects.py` PROMPT v1: the model counts good and bad mentions per aspect, starting from `[0,0]`; code computes sentiment.
+  A copied template now says nothing instead of something false.
+- `taste.py`: `clarify_check` does not call the model when the message names a clothing type (`detect_categories`); the
+  CLARIFY prompt is unchanged. UPDATE v1 defines occasion, handles "nothing X", and has an example from another product.
+  Code also takes the occasion from a word left in likes (the word stays there, because `rerank_with_taste` reads likes).
+- `tradeoff.py` v1: **no model call and no prompt.** Code writes the note from price, rating, rating count and aspects.
+  `explain_tradeoff` keeps its signature (`llm` is now unused). The `[[TASK:tradeoff]]` prompt is gone, so this is a
+  deliberate exception to "keep every prompt's first line", and needs the lead's OK.
+- `score_claims.judge_run` leaves out the " Trade-off: " part: it is code-written and also about the other product, which
+  the judge's listing does not show, so it would always fail.
+
+**Checked offline:** 172 tests pass, 1 skipped. On dev: all 11 wrong asks are now stopped before the model; a015 ("Cardigans" is not in the category list) still
+reaches the model, as it did in the run. **Aspects and taste v1 have not run on the real model yet.**
+
+### Result after (to fill in from the next component check)
+
+| Check | v0 | v1 |
+|---|---|---|
+| Aspects: different results on 38 listings | 2 | |
+| Aspects: correlation of mean sentiment with star rating | not meaningful | |
+| Aspects: top 15 against another 15, mean gap | not meaningful | |
+| Clarify: asked on vague (of 5) | 5 | |
+| Clarify: asked wrongly (of 63) | 11 | |
+| Taste: occasion found (of 8) | 5 | |
+| Taste: "nothing flashy" kept in dislikes | no | |
+| Trade-off: comparison backwards | many of 20 | |

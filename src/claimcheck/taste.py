@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from .llm import LLMClient
 from .schemas import TasteProfile
+from .textutil import detect_categories, tokenize
 
 CLARIFY = """[[TASK:clarify_check]]
 A shopper wrote the message below. Known about them so far: {known}.
@@ -18,9 +19,13 @@ Reply with ONLY JSON: {{"vague":true|false,"question":"..."}}
 
 MESSAGE: {message}"""
 
+# v1 (2026-11-05): on real dev data v0 put "gym" and "everyday" in likes with occasion null, and missed "nothing flashy"
 UPDATE = """[[TASK:taste_update]]
 Update this shopper's taste profile from their latest message. Keep only things they clearly expressed. Likes and
-dislikes are short phrases (e.g. "plain black", "logos"). Occasion is e.g. "casual", "party", "office" or null.
+dislikes are short phrases (e.g. "plain black", "logos"). Occasion is where or when they will wear it, or null.
+Things they do not want go in dislikes: "nothing shiny" means dislikes ["shiny"].
+Example (a different shopper): "I need a coat for work, plain dark colours, nothing shiny" ->
+{{"likes":["plain dark colours"],"dislikes":["shiny"],"style_notes":[],"occasion":"work","confidence":0.9}}
 Current profile: {profile}
 
 MESSAGE: {message}
@@ -30,6 +35,7 @@ Reply with ONLY JSON: {{"likes":[],"dislikes":[],"style_notes":[],"occasion":nul
 
 DEFAULT_QUESTION = "What is the occasion, and what style do you like?"
 _NO_OCCASION = frozenset(("", "null", "none", "n/a", "na", "unknown", "unspecified", "not specified"))
+_OCCASION_WORDS = frozenset("gym everyday party work office wedding beach date vacation travel running yoga".split())
 
 
 def _known(p: TasteProfile) -> str:
@@ -46,6 +52,10 @@ def _known(p: TasteProfile) -> str:
 
 
 def clarify_check(llm: LLMClient, message: str, profile: TasteProfile):
+    # v1 (2026-11-05): the model asked on 11 of 63 dev requests that name a product ("I want a shirt under $16"); a request
+    # that names a clothing type can be answered, so only the others reach the model
+    if detect_categories(message):
+        return False, None
     data = llm.generate_json(CLARIFY.format(known=_known(profile), message=message))
     if not isinstance(data, dict):
         return False, None
@@ -73,6 +83,8 @@ def update_taste(llm: LLMClient, profile: TasteProfile, message: str) -> TastePr
     occasion = data.get("occasion")
     occasion = occasion.strip() if isinstance(occasion, str) and occasion.strip().lower() not in _NO_OCCASION else None
     new_likes, new_dislikes = merge([], data.get("likes")), merge([], data.get("dislikes"))
+    if not occasion:      # the word stays in likes as well: rerank_with_taste only reads likes and style notes
+        occasion = next((w for x in new_likes for w in tokenize(x) if w in _OCCASION_WORDS), None)
     try:
         conf = float(data.get("confidence", profile.confidence))
     except (TypeError, ValueError):

@@ -90,6 +90,15 @@ def check_tradeoff(llm, cat, l4_runs: list):
             return
 
 
+def _correlation(pairs: list):
+    if len(pairs) < 2:
+        return None
+    mx, my = sum(x for x, _ in pairs) / len(pairs), sum(y for _, y in pairs) / len(pairs)
+    sx = sum((x - mx) ** 2 for x, _ in pairs) ** 0.5
+    sy = sum((y - my) ** 2 for _, y in pairs) ** 0.5
+    return round(sum((x - mx) * (y - my) for x, y in pairs) / (sx * sy), 2) if sx and sy else None
+
+
 def report(rows: list) -> None:
     by = defaultdict(list)
     for r in rows:
@@ -117,6 +126,10 @@ def report(rows: list) -> None:
         mean = sum(s) / len(s) if s else None
         print(f"  {r['listing_id']} reviews={r['n_reviews']} rating={r['avg_rating']} mean_sentiment={mean if mean is None else round(mean, 2)} | "
               + "; ".join(f"{x['aspect']} {x['sentiment']:+.1f} ({x['n_mentions']})" for x in r["aspects"]))
+    pairs = [(sum(x["sentiment"] for x in r["aspects"]) / len(r["aspects"]), r["avg_rating"]) for r in a
+             if r["aspects"] and r["avg_rating"] is not None]
+    print(f"  correlation of mean sentiment with star rating: {_correlation(pairs)}; different results: "
+          f"{len({json.dumps(sorted((x['aspect'], x['sentiment']) for x in r['aspects'])) for r in a})} of {len(a)}")
     print(f"\n## Most-helpful 15 reviews against another 15, {len(by['coverage'])} listings")
     gaps, opposite = [], 0
     for r in by["coverage"]:

@@ -154,7 +154,8 @@ def judge_run(judge, cat, run: dict, k: int = 5) -> list:
     bm = BM25([r.text for r in rs], [r.review_id for r in rs]) if rs else None
     by_id = {r.review_id: r for r in rs}
     out = []
-    for claim in judge_claims(judge, run.get("final_text", "")):
+    # the trade-off note is written by code from catalog facts and is about another product too; there is nothing to judge
+    for claim in judge_claims(judge, run.get("final_text", "").split(" Trade-off: ")[0]):
         hits = [by_id[i] for i, s in bm.topk(claim, k) if s > 0] if bm else []
         hits = [h for h in hits if not flag_injection(h.text)]
         out.append({"text": claim, **judge_claim(judge, claim, l, hits), "evidence_ids": [h.review_id for h in hits]})
