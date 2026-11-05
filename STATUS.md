@@ -3,6 +3,11 @@
 Format:  `YYYY-MM-DD  P#  done: … | blocked: … | tomorrow: …`
 Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 
+**2026-11-05  P3**
+- done: Tested the numbers for the "majority of reviews" rule on Kaggle, on the 200 fit labels and the official L4 dev claims. Proposal: at least 2 reviews mention the claim, at least 60% agree, 5 reviews per claim. Recomputed on the saved L4 claims, right actions go from 48 to 51 of 68 and wrong abstentions from 13 to 11; it also finds fewer true contradictions on the fit labels (details in docs/PROMPT_LOG.md). This is not a rerun yet. Nothing in the pipeline changed.
+- blocked: the numbers need the team's OK. The abstain policy question is open with Bharadwaj (11 wrong abstentions remain). Retrieval comparison waits for retrieval_labels.jsonl from Charan. My numbers (due 2 Nov) and components (due 1 Nov) are late.
+- tomorrow: Verifier and judge v2.5; finish aspects, taste/clarifying question, occasion and trade-off before the 8 Nov code freeze.
+
 **2026-10-30  P1**
 - done: Official L2 run (base model + search tool + constraint filter) on the frozen dev data: 68 of 68 questions, no crashes. Merged PR #8 (Narsing), PR #9 (Charan: frozen data) and PR #17 (Charan: L1 and L4 dev results, same frozen hash, code ef26c9d). Scored all five runs with the claim judge on Kaggle and built the first full table. Main results: the constraint filter fixes constraints (violation-free answers 53% to 100%); claim checking raises VSR from 32% to 54% (18 questions better, 3 worse, Holm p = 0.006) but over-abstains (right action 90% to 71%). Wrote docs/MID_REPORT.md. Logged the review-majority rule for claims in DECISIONS.md (applies after the mid-submission).
 - blocked: nothing for the mid-submission. Charan's 60 claim labels are still not in, so the judge is not yet checked against humans.

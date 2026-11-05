@@ -464,3 +464,46 @@ comfortable and true-to-size fit." was dropped as a fact.
 - Side note: fabric-plus-comfort claims came back `insufficient` both times, so re-including them adds verifier calls
   but rarely support; watch whether they push L4 towards abstaining in the next dev_check.
 - `make test`: 82 passed, 1 skipped (Windows-only launch-script test).
+
+---
+
+## 2026-11-05 · Numbers for the review-majority rule (`eval/majority_check.py`)
+
+**Why:** team decision of 30 Oct (`docs/DECISIONS.md`): a clear majority of the reviews that mention a claim decides, a
+real split gives "insufficient". The numbers are mine to set. Nothing in the pipeline changed yet.
+
+**Method:** one model call per claim asks what EACH review says (support / contradict / none), then code applies every
+rule to the saved answers. Kaggle, 5 Nov 2026, git `1990e43`, frozen data `1864cbd28f01c87d`. Two sets: the 200
+ModCloth/RTR fit labels (165 support, 35 contradict) and the 92 claims of the official L4 dev run (68 questions, Charan's
+`results/dev/L4/p2.jsonl`). 7 of 584 replies were unusable (counted as "none"). Saved answers are outside the repo.
+
+Five reviews per claim:
+
+| Rule | Fit: recall support / contradict | Fit: true fit called contradict | Fit: false fit called support | Fit: insufficient | L4: right action (of 68) | L4: wrong abstain |
+|---|---|---|---|---|---|---|
+| verifier today (one prompt) | 0.745 / 0.829 | 25 | 5 | 9.0% | 48 | 13 |
+| any contradict decides, per-review answers | 0.291 / 0.943 | 115 | 1 | 1.5% | 43 | 20 |
+| min 1 review, 60% | 0.745 / 0.800 | 20 | 3 | 13.0% | 52 | 10 |
+| **min 2 reviews, 60%** | **0.733 / 0.657** | **17** | **2** | **18.5%** | **51** | **11** |
+| min 2 reviews, two thirds | 0.655 / 0.543 | 13 | 0 | 30.0% | 50 | 12 |
+| min 3 reviews, 60% | 0.697 / 0.486 | 13 | 2 | 26.5% | 50 | 12 |
+| min 3 reviews, two thirds | 0.618 / 0.371 | 9 | 0 | 38.0% | 49 | 13 |
+
+**Reading:**
+- Proposed: **at least 2 reviews mention the claim and at least 60% of them agree; 5 reviews per claim.** Min 1 scores
+  slightly higher (5 more contradict labels found of 35, 1 more right action of 68), but it lets a lone review decide,
+  which is the problem the rule was meant to remove ("It provides lasting wear" contradicted by one review, 4 silent).
+- Min 3 is too strict for 5 retrieved reviews: too few reviews mention a claim, so verdicts turn into "insufficient".
+- 10 reviews per claim is worse for almost every rule, on both sets; stay at 5.
+- 60% counts a 3-2 split as a majority. Two thirds would call it a split, at a clear cost in decided claims.
+
+**Limits:**
+- Against today's verifier the rule cuts both wrong kinds on the fit labels (25 → 17, 5 → 2), but finds fewer true
+  contradictions (29 → 23 of 35) and says "insufficient" twice as often. Plain balanced accuracy falls from 0.787 to
+  0.695. The labels are noisy and the contradict class is small, so this is a trade-off, not a clean win.
+- The L4 column is recomputed from verdicts, not a re-run: same answers, no judge, no VSR. The real effect needs a rerun.
+- Part of the L4 gain is not from the rule. Of the 4 fixed abstentions, c0083 is fixed by "a great fit for the shopper's
+  request" being supported, an opinion the wider filter should remove. 2 questions get worse (c0013, c0132).
+- Over-abstaining stays: 11 wrong abstentions remain, so the abstain policy question is still open.
+- Trap a013 is now caught (1 review for, 4 against; today's verifier said support). Trap a015 still recommends: its fit
+  claim is contradicted, but "lightweight and soft" is supported, and one supported claim is enough for `policy.py`.
