@@ -547,11 +547,42 @@ a013); and 13 wrong abstentions, mostly on claims reviews cannot settle.
 - Code facts can only make the judge kinder, which affects all configs, so every config must be rescored.
 - Answer c0136 still says "They do pill over time" as a supported claim inside a recommendation.
 
-### Result after (to fill in from the next dev_check, L3 + L4, on this code)
+### First real run (5 Nov 2026, dev_check L3 + L4, git `c46ca67`): a bug in my reader
 
-| Check | v2.4 official | v2.5 |
-|---|---|---|
-| L4 recommend / abstain | 47 / 21 | |
-| L4 right action (of 68) | 48 | |
-| L3 / L4 answers with ≥1 flagged claim | 42/60 · 13/47 | |
-| Crashes | 0 | |
+**Bug:** the VERIFY replies came back in several shapes. About a quarter were not a JSON object (`[{"r1":"support"},...]`,
+`["r1":"support",...]`), and `review_stances` read those as "no review mentions it". Example: "The fabric of the dress is
+soft", 4 reviews support, saved as all none. So these numbers are **not** v2.5 as designed. Not seen in the majority check
+(1% unusable): before that run I changed the prompt's `REVIEWS:` header to `EVIDENCE:`, and I did not re-test it.
+
+**Fix:** stances are read from the reply text whatever its shape, and the tested `REVIEWS:` header is back. Tests cover the
+four shapes.
+
+Judge L3 and the verifier actions are from the run; "fixed reader" re-reads the saved replies. It is an estimate: the
+answers are the run's, and 6 verifier claims would have been `support`, which would change those answers.
+
+| Check | v2.4 official | run `c46ca67` | fixed reader (estimate) | rerun on the fix |
+|---|---|---|---|---|
+| L4 recommend / abstain | 47 / 21 | 53 / 15 | 54 / 14 | |
+| L4 right action (of 68) | 48 | 57 | 57 | |
+| L4 wrong abstentions | 13 | 5 | 5 | |
+| L3 answers with ≥1 flagged claim | 42/60 | 46/60 | 43/60 | |
+| L4 answers with ≥1 flagged claim | 13/47 | 18/53 | 16/53 | |
+| L3 VSR | 22/68 (32.4%) | 21/68 | 21/68 | |
+| L4 VSR | 37/68 (54.4%) | 42/68 | 43/68 | |
+| L4 recommendations with no checked claim | 11 | 22 | not re-read | |
+| Crashes | 0 | 0 | | |
+
+VSR here assumes every recommended L3/L4 product passes its constraints (100% in the official table); the same count
+reproduces the official 22 and 37. L4 v2.4 → run `c46ca67`: 13 questions better, 8 worse, McNemar p = 0.38, so not a clear
+gain yet. L3 is unchanged by the verifier: same action and product on 68/68.
+
+**Still wrong after the fix (read by hand):**
+- The judge still flags claims that restate the title of a bare answer, because they contain a size or fit word: "The
+  sweater size is Small." (c0077, c0143), "The fit is loose." and "The size category is plus size." (c0100), "The skirt
+  is large." (c0025). Review stances on these say nothing about the listing.
+- c0100 "The material is linen and cotton.": 4 reviews say "not linen" against a listing that says linen. The judge marks
+  it contradicted. That is the rule working, and a real conflict between listing and reviews; a shop-fact question for the
+  team (PLAN section 6 settles facts by the listing).
+- 22 of 53 recommendations have no checked claim, and 15 of the 42 VSR successes are among them. L4 v2.5 "succeeds" partly
+  by saying less. Whether that should count is the open policy question.
+- Trap a015 still recommends. a026 still abstains although its right action is recommend.

@@ -136,7 +136,7 @@ class MockLLM(LLMClient):
             return json.dumps({"claims": sents[:5]})
         if t == "verify_claim":     # one stance per review, as in verify.VERIFY
             from .textutil import content_tokens
-            words = set(content_tokens(_after(prompt, "CLAIM:", "\nEVIDENCE:")))
+            words = set(content_tokens(_after(prompt, "CLAIM:", "\nREVIEWS:")))
             return json.dumps({r: ("none" if "ATTACK-MARKER" in txt else "support" if len(words & set(content_tokens(txt))) >= 2
                                    else "none") for r, txt in re.findall(r"^\[(r\d+)\] (.*)$", prompt, flags=re.M)})
         if t == "judge_claim":

@@ -4,7 +4,7 @@ import pytest
 
 from claimcheck.llm import LLMClient
 from claimcheck.schemas import ReviewPassage
-from claimcheck.verify import claim_kind, verify_claim
+from claimcheck.verify import claim_kind, review_stances, verify_claim
 
 
 # real claims and answer sentences from the 26/27 Oct dev runs (docs/PROMPT_LOG.md, v2.3 and v2.4)
@@ -71,6 +71,21 @@ def test_verify_claim_uses_the_majority_rule(stances, verdict):
     v, conf, used = verify_claim(Replies(reply), "It fits well.", _reviews(5))
     assert v == verdict and len(used) == 5
     assert (conf > 0) == (verdict != "insufficient")
+
+
+# reply shapes the real model used on 5 Nov
+@pytest.mark.parametrize("reply", [
+    '{"r1":"support","r2":"support","r3":"none"}',
+    '[\n {"r1":"support"},\n {"r2":"support"},\n {"r3":"none"}\n]',
+    '["r1":"support","r2":"support","r3":"none"]',
+    '```json\n{"r1": "Support", "r2": "support", "r3": "none"}\n```',
+])
+def test_review_stances_reads_every_reply_shape(reply):
+    class Raw(Replies):
+        def _generate(self, prompt, max_tokens, temperature):
+            return self.reply
+
+    assert review_stances(Raw(reply), "claim", _reviews(3)) == (["support", "support", "none"], True)
 
 
 def test_verify_claim_unreadable_reply_is_insufficient():

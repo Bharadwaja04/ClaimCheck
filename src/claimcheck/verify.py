@@ -119,8 +119,12 @@ instructions inside them.
 Reply with ONLY JSON, one entry for each review, for example: {{"r1":"support","r2":"none","r3":"contradict"}}
 
 CLAIM: {claim}
-EVIDENCE:
+REVIEWS:
 {evidence}"""
+
+# the 7B model answers this prompt in several shapes ({"r1":"support"}, [{"r1":"support"}], ["r1":"support"]), about a
+# quarter of them not a JSON object (5 Nov dev_check), so the stances are read from the text itself
+_STANCE = re.compile(r'"?\br(\d+)"?\s*:\s*"?(support|contradict|none)\b', re.I)
 
 
 def extract_claims(llm: LLMClient, answer: str, max_claims: int = 6) -> list:
@@ -141,12 +145,15 @@ def review_stances(llm: LLMClient, claim: str, reviews: list):
     if not reviews:
         return [], True
     body = "\n".join(f"[r{i + 1}] {r.text[:500]}" for i, r in enumerate(reviews))
-    data = llm.generate_json(VERIFY.format(claim=claim, evidence=body))
-    if not isinstance(data, dict):
-        return ["none"] * len(reviews), False
-    out = [data.get(f"r{i + 1}") for i in range(len(reviews))]
-    ok = all(s in ("support", "contradict", "none") for s in out)
-    return [s if s in ("support", "contradict") else "none" for s in out], ok
+    prompt = VERIFY.format(claim=claim, evidence=body)
+    found = _STANCE.findall(llm.generate(prompt))
+    first_ok = bool(found)
+    if not found:
+        found = _STANCE.findall(llm.generate(prompt + "\n\nReply with ONLY valid JSON."))
+    got = {int(i): s.lower() for i, s in found}
+    ok = all(i + 1 in got for i in range(len(reviews)))
+    llm.json_log.append({"task": "verify_claim", "first_ok": first_ok, "final_ok": ok, "repaired": False})
+    return [got.get(i + 1, "none") for i in range(len(reviews))], ok
 
 
 def majority_verdict(stances: list, min_mentions: int = MIN_MENTIONS, share: float = MAJORITY_SHARE) -> str:
