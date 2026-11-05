@@ -28,12 +28,18 @@ MESSAGE: {message}
 Reply with ONLY JSON: {{"likes":[],"dislikes":[],"style_notes":[],"occasion":null,"confidence":0.0-1.0}}"""
 
 
+DEFAULT_QUESTION = "What is the occasion, and what style do you like?"
+_NO_OCCASION = frozenset(("", "null", "none", "n/a", "na", "unknown", "unspecified", "not specified"))
+
+
 def _known(p: TasteProfile) -> str:
     bits = []
     if p.likes:
         bits.append("likes " + ", ".join(p.likes))
     if p.dislikes:
         bits.append("dislikes " + ", ".join(p.dislikes))
+    if p.style_notes:
+        bits.append("style " + ", ".join(p.style_notes))
     if p.occasion:
         bits.append("occasion " + p.occasion)
     return "; ".join(bits) or "nothing"
@@ -43,7 +49,13 @@ def clarify_check(llm: LLMClient, message: str, profile: TasteProfile):
     data = llm.generate_json(CLARIFY.format(known=_known(profile), message=message))
     if not isinstance(data, dict):
         return False, None
-    return bool(data.get("vague")), (data.get("question") or None) if data.get("vague") else None
+    vague = data.get("vague")
+    if isinstance(vague, str):                # bool("false") would be True
+        vague = vague.strip().lower() == "true"
+    if not vague:
+        return False, None
+    question = data.get("question")
+    return True, question.strip() if isinstance(question, str) and question.strip() else DEFAULT_QUESTION
 
 
 def update_taste(llm: LLMClient, profile: TasteProfile, message: str) -> TasteProfile:
@@ -58,11 +70,16 @@ def update_taste(llm: LLMClient, profile: TasteProfile, message: str) -> TastePr
                 out.append(x)
         return out
 
+    occasion = data.get("occasion")
+    occasion = occasion.strip() if isinstance(occasion, str) and occasion.strip().lower() not in _NO_OCCASION else None
+    new_likes, new_dislikes = merge([], data.get("likes")), merge([], data.get("dislikes"))
     try:
         conf = float(data.get("confidence", profile.confidence))
     except (TypeError, ValueError):
         conf = profile.confidence
-    return TasteProfile(shopper_id=profile.shopper_id, likes=merge(profile.likes, data.get("likes")),
-                        dislikes=merge(profile.dislikes, data.get("dislikes")),
+    # the latest message wins: something they now dislike is no longer a like, and the other way round
+    return TasteProfile(shopper_id=profile.shopper_id,
+                        likes=merge([x for x in profile.likes if x not in new_dislikes], new_likes),
+                        dislikes=merge([x for x in profile.dislikes if x not in new_likes], new_dislikes),
                         style_notes=merge(profile.style_notes, data.get("style_notes")),
-                        occasion=data.get("occasion") or profile.occasion, confidence=conf)
+                        occasion=occasion or profile.occasion, confidence=conf)

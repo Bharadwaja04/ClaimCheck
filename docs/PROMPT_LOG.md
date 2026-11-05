@@ -562,15 +562,15 @@ answers are the run's, and 6 verifier claims would have been `support`, which wo
 
 | Check | v2.4 official | run `c46ca67` | fixed reader (estimate) | rerun on the fix |
 |---|---|---|---|---|
-| L4 recommend / abstain | 47 / 21 | 53 / 15 | 54 / 14 | |
-| L4 right action (of 68) | 48 | 57 | 57 | |
-| L4 wrong abstentions | 13 | 5 | 5 | |
-| L3 answers with ≥1 flagged claim | 42/60 | 46/60 | 43/60 | |
-| L4 answers with ≥1 flagged claim | 13/47 | 18/53 | 16/53 | |
-| L3 VSR | 22/68 (32.4%) | 21/68 | 21/68 | |
-| L4 VSR | 37/68 (54.4%) | 42/68 | 43/68 | |
-| L4 recommendations with no checked claim | 11 | 22 | not re-read | |
-| Crashes | 0 | 0 | | |
+| L4 recommend / abstain | 47 / 21 | 53 / 15 | 54 / 14 | **54 / 14** |
+| L4 right action (of 68) | 48 | 57 | 57 | **57** |
+| L4 wrong abstentions | 13 | 5 | 5 | **5** |
+| L3 answers with ≥1 flagged claim | 42/60 | 46/60 | 43/60 | **42/60** |
+| L4 answers with ≥1 flagged claim | 13/47 | 18/53 | 16/53 | **16/54** |
+| L3 VSR | 22/68 (32.4%) | 21/68 | 21/68 | **22/68 (32.4%)** |
+| L4 VSR | 37/68 (54.4%) | 42/68 | 43/68 | **43/68 (63.2%)** |
+| L4 recommendations with no checked claim | 11 | 22 | not re-read | **22** |
+| Crashes | 0 | 0 | | **0** |
 
 VSR here assumes every recommended L3/L4 product passes its constraints (100% in the official table); the same count
 reproduces the official 22 and 37. L4 v2.4 → run `c46ca67`: 13 questions better, 8 worse, McNemar p = 0.38, so not a clear
@@ -586,3 +586,22 @@ gain yet. L3 is unchanged by the verifier: same action and product on 68/68.
 - 22 of 53 recommendations have no checked claim, and 15 of the 42 VSR successes are among them. L4 v2.5 "succeeds" partly
   by saying less. Whether that should count is the open policy question.
 - Trap a015 still recommends. a026 still abstains although its right action is recommend.
+
+### Rerun on the fix (5 Nov 2026, dev_check L3 + L4, git `65b0f92`, frozen data)
+
+All 254 stance replies were read in full, with no retries. L3 keeps the same action and product as the official run on
+68/68. Development run, not official. Speed (L4, 100 calls): mean 1.44 s/call, 0 unreadable replies.
+
+**Reading:**
+- **Over-abstaining is much better:** right action 48 → 57 of 68, wrong abstentions 13 → 5.
+- **VSR 37 → 43 of 68 is not a clear gain:** 15 questions better, 9 worse, McNemar p = 0.31. Against L3 the gain stays
+  clear: 22 better, 1 worse, p < 0.001.
+- **All of the net VSR gain comes from answers with no checked claim.** Successes with no checked claim: 7 → 15.
+  All other successes: 30 → 28. L4 now recommends with no checked claim on 22 of 54 answers (was 11 of 47).
+- **Answers with a flagged claim did not improve:** 28% → 30%. The fact check removes wrong flags, but the majority rule
+  is stricter on experience claims, and these answers now keep other claims.
+- **7 of the 16 flagged answers are title restatements** of an answer with no checked claim (c0025, c0043, c0052, c0077,
+  c0081, c0100, c0143). The judge extracts them from the title, then checks them against reviews. Mostly a judge fault.
+- **Verifier and judge can still disagree:** a002 "fits well" is supported on the verifier's reviews (dense) and split
+  on the judge's (BM25). Same for p005 and c0140.
+- **Remaining wrong actions (11):** 5 vague questions (L4 has no clarifying step), 5 wrong abstentions, trap a015.
