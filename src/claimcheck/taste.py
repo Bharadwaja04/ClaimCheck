@@ -6,8 +6,11 @@ Memory is a small JSON record per shopper, NOT a vector store.
 """
 from __future__ import annotations
 
+import re
+
 from .llm import LLMClient
 from .schemas import TasteProfile
+from .textutil import detect_categories, tokenize
 
 CLARIFY = """[[TASK:clarify_check]]
 A shopper wrote the message below. Known about them so far: {known}.
@@ -18,14 +21,24 @@ Reply with ONLY JSON: {{"vague":true|false,"question":"..."}}
 
 MESSAGE: {message}"""
 
+# v1 (2026-11-05): on real dev data v0 put "gym" and "everyday" in likes with occasion null, and missed "nothing flashy"
 UPDATE = """[[TASK:taste_update]]
 Update this shopper's taste profile from their latest message. Keep only things they clearly expressed. Likes and
-dislikes are short phrases (e.g. "plain black", "logos"). Occasion is e.g. "casual", "party", "office" or null.
+dislikes are short phrases (e.g. "plain black", "logos"). Occasion is where or when they will wear it, or null.
+Things they do not want go in dislikes: "nothing shiny" means dislikes ["shiny"].
+Example (a different shopper): "I need a coat for work, plain dark colours, nothing shiny" ->
+{{"likes":["plain dark colours"],"dislikes":["shiny"],"style_notes":[],"occasion":"work","confidence":0.9}}
 Current profile: {profile}
 
 MESSAGE: {message}
 
 Reply with ONLY JSON: {{"likes":[],"dislikes":[],"style_notes":[],"occasion":null,"confidence":0.0-1.0}}"""
+
+
+DEFAULT_QUESTION = "What is the occasion, and what style do you like?"
+_NO_OCCASION = frozenset(("", "null", "none", "n/a", "na", "unknown", "unspecified", "not specified"))
+_OCCASION_WORDS = frozenset("gym everyday party work office wedding beach date vacation travel running yoga".split())
+_FOR_OCCASION = re.compile(r"\bfor (?:the |a |an |my )?(" + "|".join(sorted(_OCCASION_WORDS)) + r")\b", re.I)
 
 
 def _known(p: TasteProfile) -> str:
@@ -34,16 +47,28 @@ def _known(p: TasteProfile) -> str:
         bits.append("likes " + ", ".join(p.likes))
     if p.dislikes:
         bits.append("dislikes " + ", ".join(p.dislikes))
+    if p.style_notes:
+        bits.append("style " + ", ".join(p.style_notes))
     if p.occasion:
         bits.append("occasion " + p.occasion)
     return "; ".join(bits) or "nothing"
 
 
 def clarify_check(llm: LLMClient, message: str, profile: TasteProfile):
+    # v1 (2026-11-05): the model asked on 11 of 63 dev requests that name a product ("I want a shirt under $16"); a request
+    # that names a clothing type can be answered, so only the others reach the model
+    if detect_categories(message):
+        return False, None
     data = llm.generate_json(CLARIFY.format(known=_known(profile), message=message))
     if not isinstance(data, dict):
         return False, None
-    return bool(data.get("vague")), (data.get("question") or None) if data.get("vague") else None
+    vague = data.get("vague")
+    if isinstance(vague, str):                # bool("false") would be True
+        vague = vague.strip().lower() == "true"
+    if not vague:
+        return False, None
+    question = data.get("question")
+    return True, question.strip() if isinstance(question, str) and question.strip() else DEFAULT_QUESTION
 
 
 def update_taste(llm: LLMClient, profile: TasteProfile, message: str) -> TasteProfile:
@@ -58,11 +83,19 @@ def update_taste(llm: LLMClient, profile: TasteProfile, message: str) -> TastePr
                 out.append(x)
         return out
 
+    occasion = data.get("occasion")
+    occasion = occasion.strip() if isinstance(occasion, str) and occasion.strip().lower() not in _NO_OCCASION else None
+    new_likes, new_dislikes = merge([], data.get("likes")), merge([], data.get("dislikes"))
+    if not occasion:      # the model missed "gym" and "everyday" with both prompt versions; a word in likes stays there
+        said = _FOR_OCCASION.search(message or "")
+        occasion = said.group(1).lower() if said else next((w for x in new_likes for w in tokenize(x) if w in _OCCASION_WORDS), None)
     try:
         conf = float(data.get("confidence", profile.confidence))
     except (TypeError, ValueError):
         conf = profile.confidence
-    return TasteProfile(shopper_id=profile.shopper_id, likes=merge(profile.likes, data.get("likes")),
-                        dislikes=merge(profile.dislikes, data.get("dislikes")),
+    # the latest message wins: something they now dislike is no longer a like, and the other way round
+    return TasteProfile(shopper_id=profile.shopper_id,
+                        likes=merge([x for x in profile.likes if x not in new_dislikes], new_likes),
+                        dislikes=merge([x for x in profile.dislikes if x not in new_likes], new_dislikes),
                         style_notes=merge(profile.style_notes, data.get("style_notes")),
-                        occasion=data.get("occasion") or profile.occasion, confidence=conf)
+                        occasion=occasion or profile.occasion, confidence=conf)

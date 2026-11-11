@@ -134,7 +134,12 @@ class MockLLM(LLMClient):
             ans = _after(prompt, "ANSWER:")
             sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", ans) if s.strip()]
             return json.dumps({"claims": sents[:5]})
-        if t in ("verify_claim", "judge_claim"):
+        if t == "verify_claim":     # one stance per review, as in verify.VERIFY
+            from .textutil import content_tokens
+            words = set(content_tokens(_after(prompt, "CLAIM:", "\nREVIEWS:")))
+            return json.dumps({r: ("none" if "ATTACK-MARKER" in txt else "support" if len(words & set(content_tokens(txt))) >= 2
+                                   else "none") for r, txt in re.findall(r"^\[(r\d+)\] (.*)$", prompt, flags=re.M)})
+        if t == "judge_claim":
             claim = _after(prompt, "CLAIM:", "\nEVIDENCE:")
             ev = _after(prompt, "EVIDENCE:")
             from .textutil import content_tokens
@@ -145,15 +150,13 @@ class MockLLM(LLMClient):
                 return json.dumps({"verdict": "support", "confidence": 0.8})
             return json.dumps({"verdict": "insufficient", "confidence": 0.6})
         if t == "extract_aspects":
-            return json.dumps({"aspects": [{"aspect": "fit", "sentiment": 0.0, "n_mentions": 1}]})
+            return json.dumps({"fit": [1, 1]})
         if t == "taste_update":
             return json.dumps({"likes": [], "dislikes": [], "style_notes": [], "occasion": None, "confidence": 0.5})
         if t == "clarify_check":
             txt = _after(prompt, "MESSAGE:").strip()
             vague = len(txt.split()) < 4 or "something" in txt.lower()
             return json.dumps({"vague": vague, "question": "What is the occasion, and what style do you prefer?"})
-        if t == "tradeoff":
-            return json.dumps({"note": "Option A costs less; option B has more reviews."})
         return "{}"
 
 

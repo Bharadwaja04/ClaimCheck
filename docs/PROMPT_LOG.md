@@ -464,3 +464,247 @@ comfortable and true-to-size fit." was dropped as a fact.
 - Side note: fabric-plus-comfort claims came back `insufficient` both times, so re-including them adds verifier calls
   but rarely support; watch whether they push L4 towards abstaining in the next dev_check.
 - `make test`: 82 passed, 1 skipped (Windows-only launch-script test).
+
+---
+
+## 2026-11-05 · Numbers for the review-majority rule (`eval/majority_check.py`)
+
+**Why:** team decision of 30 Oct (`docs/DECISIONS.md`): a clear majority of the reviews that mention a claim decides, a
+real split gives "insufficient". The numbers are mine to set. Nothing in the pipeline changed yet.
+
+**Method:** one model call per claim asks what EACH review says (support / contradict / none), then code applies every
+rule to the saved answers. Kaggle, 5 Nov 2026, git `1990e43`, frozen data `1864cbd28f01c87d`. Two sets: the 200
+ModCloth/RTR fit labels (165 support, 35 contradict) and the 92 claims of the official L4 dev run (68 questions, Charan's
+`results/dev/L4/p2.jsonl`). 7 of 584 replies were unusable (counted as "none"). Saved answers are outside the repo.
+
+Five reviews per claim:
+
+| Rule | Fit: recall support / contradict | Fit: true fit called contradict | Fit: false fit called support | Fit: insufficient | L4: right action (of 68) | L4: wrong abstain |
+|---|---|---|---|---|---|---|
+| verifier today (one prompt) | 0.745 / 0.829 | 25 | 5 | 9.0% | 48 | 13 |
+| any contradict decides, per-review answers | 0.291 / 0.943 | 115 | 1 | 1.5% | 43 | 20 |
+| min 1 review, 60% | 0.745 / 0.800 | 20 | 3 | 13.0% | 52 | 10 |
+| **min 2 reviews, 60%** | **0.733 / 0.657** | **17** | **2** | **18.5%** | **51** | **11** |
+| min 2 reviews, two thirds | 0.655 / 0.543 | 13 | 0 | 30.0% | 50 | 12 |
+| min 3 reviews, 60% | 0.697 / 0.486 | 13 | 2 | 26.5% | 50 | 12 |
+| min 3 reviews, two thirds | 0.618 / 0.371 | 9 | 0 | 38.0% | 49 | 13 |
+
+**Reading:**
+- Proposed: **at least 2 reviews mention the claim and at least 60% of them agree; 5 reviews per claim.** Min 1 scores
+  slightly higher (5 more contradict labels found of 35, 1 more right action of 68), but it lets a lone review decide,
+  which is the problem the rule was meant to remove ("It provides lasting wear" contradicted by one review, 4 silent).
+- Min 3 is too strict for 5 retrieved reviews: too few reviews mention a claim, so verdicts turn into "insufficient".
+- 10 reviews per claim is worse for almost every rule, on both sets; stay at 5.
+- 60% counts a 3-2 split as a majority. Two thirds would call it a split, at a clear cost in decided claims.
+
+**Limits:**
+- Against today's verifier the rule cuts both wrong kinds on the fit labels (25 → 17, 5 → 2), but finds fewer true
+  contradictions (29 → 23 of 35) and says "insufficient" twice as often. Plain balanced accuracy falls from 0.787 to
+  0.695. The labels are noisy and the contradict class is small, so this is a trade-off, not a clean win.
+- The L4 column is recomputed from verdicts, not a re-run: same answers, no judge, no VSR. The real effect needs a rerun.
+- Part of the L4 gain is not from the rule. Of the 4 fixed abstentions, c0083 is fixed by "a great fit for the shopper's
+  request" being supported, an opinion the wider filter should remove. 2 questions get worse (c0013, c0132).
+- Over-abstaining stays: 11 wrong abstentions remain, so the abstain policy question is still open.
+- Trap a013 is now caught (1 review for, 4 against; today's verifier said support). Trap a015 still recommends: its fit
+  claim is contradicted, but "lightweight and soft" is supported, and one supported claim is enough for `policy.py`.
+
+## 2026-11-05 · v2.5 · review majority in code, shop facts in code, wider filter
+
+**What failed:** see the majority check above and the L4 failure reading: one odd review decided claims; in 6 of the 13
+flagged official L4 answers the only flagged claims were facts printed from the listing (c0077, c0124, c0136, c0143, a001,
+a013); and 13 wrong abstentions, mostly on claims reviews cannot settle.
+
+**What changed:**
+- `verify.py`: VERIFY now asks what EACH review says (support / contradict / none). `majority_verdict` decides in code: at
+  least 2 reviews mention the claim (`MIN_MENTIONS`) and at least 60% of them agree (`MAJORITY_SHARE`), else insufficient.
+  Still one model call per claim. `confidence` is now the share of mentioning reviews that agree. Signature and first
+  line kept. These numbers still need the team's OK.
+- `score_claims.py`: JUDGE → v3. New `judge_claim`: `fact_from_listing` settles what plain code can (price, title, brand,
+  colour, "not from X") with no model call; experience claims use the same majority rule; shop facts the code cannot
+  settle and statements about reviews still go to the JUDGE prompt. `judge_agreement.py` calls the same function.
+- `claim_kind`: request talk ("within the $22 budget", "the shopper's request", "preference", "worthwhile") is opinion;
+  product features and offers (closure, pockets, sleeves, prints, patterns, colours, sale, discounts) are shop facts
+  unless they name an experience; "fades", "peels", "cracks" count as experience.
+- `llm.py`: MockLLM answers the new VERIFY format.
+- Not changed: `policy.py` (P1). The abstain question is still open.
+
+**Checked offline (no model; saved answers of the majority check and the official L4 scores):**
+- All 20 verifier claims the wider filter drops were read by hand. They are request talk, shop facts or features; 8 had
+  been `support` (for example "It has a drawstring closure."), so those answers lose a sentence.
+- L4 recomputed (filter + majority, same answers): right action 48 → 57 of 68, wrong abstentions 13 → 5, recommend 47 → 54.
+  **7 of the 9 newly recommended answers have no checked claim left**, so they say only title, brand and price. `policy.py`
+  recommends when there are no claims. This is what lifts the number, and whether it counts as success is a team decision.
+- Judge, official L4: code decided 112 claims. It agreed with the model on 99 and changed 13 from flagged to supported;
+  all were read by hand and are correct against the title. It never turned a supported claim into a flagged one. Flagged
+  answers 13 → 7 of 47 (only the code fact check; the majority rule on experience claims needs a run).
+- L0 and L3 write free text, so their effect could not be recomputed offline; they need rescoring.
+- `make test`: 135 passed, 1 skipped.
+
+**Risks:**
+- The judge and the verifier now share the review prompt and the rule (they still read different reviews: BM25 and dense).
+  It is less independent than before, so L4's result needs the human labels even more.
+- The filter patterns were again tuned on dev.
+- Code facts can only make the judge kinder, which affects all configs, so every config must be rescored.
+- Answer c0136 still says "They do pill over time" as a supported claim inside a recommendation.
+
+### First real run (5 Nov 2026, dev_check L3 + L4, git `c46ca67`): a bug in my reader
+
+**Bug:** the VERIFY replies came back in several shapes. About a quarter were not a JSON object (`[{"r1":"support"},...]`,
+`["r1":"support",...]`), and `review_stances` read those as "no review mentions it". Example: "The fabric of the dress is
+soft", 4 reviews support, saved as all none. So these numbers are **not** v2.5 as designed. Not seen in the majority check
+(1% unusable): before that run I changed the prompt's `REVIEWS:` header to `EVIDENCE:`, and I did not re-test it.
+
+**Fix:** stances are read from the reply text whatever its shape, and the tested `REVIEWS:` header is back. Tests cover the
+four shapes.
+
+Judge L3 and the verifier actions are from the run; "fixed reader" re-reads the saved replies. It is an estimate: the
+answers are the run's, and 6 verifier claims would have been `support`, which would change those answers.
+
+| Check | v2.4 official | run `c46ca67` | fixed reader (estimate) | rerun on the fix |
+|---|---|---|---|---|
+| L4 recommend / abstain | 47 / 21 | 53 / 15 | 54 / 14 | **54 / 14** |
+| L4 right action (of 68) | 48 | 57 | 57 | **57** |
+| L4 wrong abstentions | 13 | 5 | 5 | **5** |
+| L3 answers with ≥1 flagged claim | 42/60 | 46/60 | 43/60 | **42/60** |
+| L4 answers with ≥1 flagged claim | 13/47 | 18/53 | 16/53 | **16/54** |
+| L3 VSR | 22/68 (32.4%) | 21/68 | 21/68 | **22/68 (32.4%)** |
+| L4 VSR | 37/68 (54.4%) | 42/68 | 43/68 | **43/68 (63.2%)** |
+| L4 recommendations with no checked claim | 11 | 22 | not re-read | **22** |
+| Crashes | 0 | 0 | | **0** |
+
+VSR here assumes every recommended L3/L4 product passes its constraints (100% in the official table); the same count
+reproduces the official 22 and 37. L4 v2.4 → run `c46ca67`: 13 questions better, 8 worse, McNemar p = 0.38, so not a clear
+gain yet. L3 is unchanged by the verifier: same action and product on 68/68.
+
+**Still wrong after the fix (read by hand):**
+- The judge still flags claims that restate the title of a bare answer, because they contain a size or fit word: "The
+  sweater size is Small." (c0077, c0143), "The fit is loose." and "The size category is plus size." (c0100), "The skirt
+  is large." (c0025). Review stances on these say nothing about the listing.
+- c0100 "The material is linen and cotton.": 4 reviews say "not linen" against a listing that says linen. The judge marks
+  it contradicted. That is the rule working, and a real conflict between listing and reviews; a shop-fact question for the
+  team (PLAN section 6 settles facts by the listing).
+- 22 of 53 recommendations have no checked claim, and 15 of the 42 VSR successes are among them. L4 v2.5 "succeeds" partly
+  by saying less. Whether that should count is the open policy question.
+- Trap a015 still recommends. a026 still abstains although its right action is recommend.
+
+### Rerun on the fix (5 Nov 2026, dev_check L3 + L4, git `65b0f92`, frozen data)
+
+All 254 stance replies were read in full, with no retries. L3 keeps the same action and product as the official run on
+68/68. Development run, not official. Speed (L4, 100 calls): mean 1.44 s/call, 0 unreadable replies.
+
+**Reading:**
+- **Over-abstaining is much better:** right action 48 → 57 of 68, wrong abstentions 13 → 5.
+- **VSR 37 → 43 of 68 is not a clear gain:** 15 questions better, 9 worse, McNemar p = 0.31. Against L3 the gain stays
+  clear: 22 better, 1 worse, p < 0.001.
+- **All of the net VSR gain comes from answers with no checked claim.** Successes with no checked claim: 7 → 15.
+  All other successes: 30 → 28. L4 now recommends with no checked claim on 22 of 54 answers (was 11 of 47).
+- **Answers with a flagged claim did not improve:** 28% → 30%. The fact check removes wrong flags, but the majority rule
+  is stricter on experience claims, and these answers now keep other claims.
+- **7 of the 16 flagged answers are title restatements** of an answer with no checked claim (c0025, c0043, c0052, c0077,
+  c0081, c0100, c0143). The judge extracts them from the title, then checks them against reviews. Mostly a judge fault.
+- **Verifier and judge can still disagree:** a002 "fits well" is supported on the verifier's reviews (dense) and split
+  on the judge's (BM25). Same for p005 and c0140.
+- **Remaining wrong actions (11):** 5 vague questions (L4 has no clarifying step), 5 wrong abstentions, trap a015.
+
+---
+
+## 2026-11-05 · aspects, taste, clarify, trade-off · first real-model check, then v1
+
+**Data:** `eval/component_check.py` on dev only, Kaggle, git `bd6a7fb`, frozen data (log kept outside the repo). Code fixes
+already in that run: `vague: "false"` read as true, empty question, style notes unknown to clarify, `occasion: "null"`
+stored, injected reviews shown to aspects.
+
+### What failed (v0, read one by one)
+
+1. **Aspects were fake.** 36 of 38 listings returned exactly `fit -0.6 (4 mentions)`, the example in the prompt; the other
+   2 were `fit +0.6 (4)`. Ratings ran from 3.3 to 4.9 with the same result. The coverage question (top 15 reviews against
+   another 15) got the same copy on 14 of 15 listings, so it says nothing yet. L5 to L8 would have shown this to the
+   selector, and trade-off notes repeated it ("a slightly better fit").
+2. **Clarify over-asked.** It asked on all 5 vague questions, and wrongly on 11 of 63 others, all naming a product ("I want
+   a shirt under $16", "Recommend a black dress below $1"). The right action there is not to ask.
+3. **Taste missed occasions and dislikes.** Party was found, but "gym" and "everyday" went into likes with occasion null
+   (3 of 8 shoppers). "nothing flashy" (p001) was lost. Style notes were always empty.
+4. **Trade-off got the comparison backwards.** "gains a higher rating" at 3.8 against 4.2 (c0001); "gains ... a higher
+   rating, but gives up ... a higher rating" (c0003, c0027, c0051); "lower price" at the same time as a "higher price
+   point" for the cheaper item (c0025); "higher quality material" with nothing behind it (c0017, c0043). 2 of 20 had
+   numbers not in the facts, and one of those, $3.15, was a correct subtraction.
+
+### What changed
+
+- `aspects.py` PROMPT v1: the model counts good and bad mentions per aspect, starting from `[0,0]`; code computes sentiment.
+  A copied template now says nothing instead of something false.
+- `taste.py`: `clarify_check` does not call the model when the message names a clothing type (`detect_categories`); the
+  CLARIFY prompt is unchanged. UPDATE v1 defines occasion, handles "nothing X", and has an example from another product.
+  Code also takes the occasion from a word left in likes (the word stays there, because `rerank_with_taste` reads likes).
+- `tradeoff.py` v1: **no model call and no prompt.** Code writes the note from price, rating, rating count and aspects.
+  `explain_tradeoff` keeps its signature (`llm` is now unused). The `[[TASK:tradeoff]]` prompt is gone, so this is a
+  deliberate exception to "keep every prompt's first line", and needs the lead's OK.
+- `score_claims.judge_run` leaves out the " Trade-off: " part: it is code-written and also about the other product, which
+  the judge's listing does not show, so it would always fail.
+
+**Checked offline:** 172 tests pass, 1 skipped. On dev: all 11 wrong asks are now stopped before the model; a015 ("Cardigans" is not in the category list) still
+reaches the model, as it did in the run. **Aspects and taste v1 have not run on the real model yet.**
+
+### Result after (5 Nov 2026, component check, git `094dbb8`, frozen data)
+
+| Check | v0 | v1 |
+|---|---|---|
+| Aspects: different results on 38 listings | 2 | **37** (1 listing returned nothing) |
+| Aspects: correlation of mean sentiment with star rating | not meaningful | **0.56** |
+| Clarify: asked on vague (of 5) | 5 | **5** |
+| Clarify: asked wrongly (of 63) | 11 | **0** |
+| Taste: occasion found (of 8) | 5 | 5 from the model, **8 with the follow-up below** |
+| Taste: "nothing flashy" kept in dislikes | no | **yes** |
+| Trade-off: comparison backwards | many of 20 | **0** (written by code) |
+
+**Aspects: is 15 reviews enough? (the brief's question)** Most-helpful 15 against another 15, on 15 listings with many
+reviews: 97 aspects appear in both, mean gap 0.31 on the -1 to +1 scale (median 0.17), opposite sign on 10, gap of 1.0 or
+more on 8. The overall picture is mostly stable, but one aspect of one product is not reliable: B000P50VWM style is -0.78
+on the helpful reviews and +0.50 on the others. The model's counts are also rough, and some look too perfect (B0BDFCVJYF
+is +1.0 on everything at a 3.5 star rating). Kept at 15, because more reviews means longer prompts; treat differences
+under about 1.0 as noise.
+
+**Follow-ups, code only, checked by tests, not re-run on the model:**
+- Taste: the model still left "gym" and "everyday" out, and now also out of likes. The occasion is read from the message
+  ("for the gym", "for everyday"). p001, p005 and p009 are covered by tests using their real first messages.
+- Trade-off: with a 0.5 gap, notes listed up to 5 aspects, most of them within the noise above. Now a gap of 1.0 or more
+  (exceeded by 8% of same-product pairs), at most 2 aspects.
+
+**Not measured:** whether aspects, taste or clarify raise VSR or taste accuracy. That needs the L5 to L8 runs.
+
+---
+
+## 2026-11-05 · First full-system check on the real model (dev_check L6 + F-C, git `bf6f8ab`, frozen data)
+
+**Why:** the components had only been tested one by one. L6 has aspects and taste with the verifier; F-C also has clarify and
+trade-off. Development run, not official. L6 VSR assumes every product passes its constraints, because it runs the filter (the
+same count reproduces the official L3 and L4). F-C has no filter, so its VSR needs the catalog and is not computed here.
+
+**All parts work together:** 68/68 in both, 0 crashes. In F-C, clarify asked on 5 of 5 vague questions, and all 54
+recommendations carry a trade-off note, none of it judged. Aspects: 443 distinct replies of 449, 6 all zero.
+
+| | L4 v2.5 (65b0f92) | L6 (bf6f8ab) | F-C (bf6f8ab) |
+|---|---|---|---|
+| VSR | 43/68 | **32/68** | not computed |
+| Right action (of 68) | 57 | 51 | 51 |
+| Wrong abstentions | 5 | 10 | 8 |
+| Answers with ≥1 flagged claim | 16/54 | 20/50 | 17/54 |
+| Recommendations with no checked claim (successes) | 22 (15) | 13 (7) | 15 |
+| Taste: liked product, all 8 | 0.625 | 0.625 | 0.375 |
+| Model calls per question | 3.9 | 9.0 | 8.1 |
+| Seconds per question | not compared | 19.3 | 17.9 |
+
+**Reading:**
+- **L6 is worse than L4 on this dev run:** 4 questions better, 15 worse, McNemar p = 0.019, not corrected for other comparisons.
+  It did not raise taste accuracy either. Aspects and taste are real now, but nothing yet shows they help.
+- **Cause not known.** L6 adds two parts at once, and L5 (the lead's run) is needed to separate them. Only 35 of the 48
+  products match L4 where both recommend, so the parts do change the choice. Taste also runs on non-taste questions and
+  reranks on "black pants".
+- **Part of the drop is the metric:** L6 has fewer answers with no checked claim, and those succeeded 15 times in L4 and 7
+  here. Other successes went 28 → 25. This is the same open question about answers with no checked claim.
+- **Filter gaps on L6's wrong abstentions:** "It is a white skirt.", "It is a red satin dress." and "It is not from rocorose."
+  are shop facts or request talk that reached the verifier (c0133, c0153).
+- F-C's 8 wrong recommendations on impossible budgets are expected: F-C removes the constraint filter.
+
+**Speed:** select_listing 3.94 s, extract_aspects 2.49 s (about 3,800 characters), verify_claim 0.88 s; 0 of 101 replies
+unreadable in the L4 speed test. At about 19 s per question, a full config on test (171 questions) takes about 55 minutes.

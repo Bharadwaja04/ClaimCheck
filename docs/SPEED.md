@@ -51,6 +51,10 @@ The extrapolation below still holds: 1.14 s/call × ~42,000 calls ≈ 13 GPU-hou
 unreadable; 11 (10.8%) needed the missing `}` added (all EXTRACT). Model load 77 s.
 At 1.46 s/call × ~42,000 calls ≈ 17 GPU-hours: still within the Kaggle budget, with less spare room than before.
 
+## Re-measured on verifier v2.5 (5 Nov 2026, frozen data, git `65b0f92`, L4, 100 calls)
+
+**Mean 1.44 s/call, 0 unreadable replies.** v2.5 keeps one model call per claim, so the study estimate does not change.
+
 ## Does the study fit? (extrapolation, PLAN section 8)
 
 `GPU time = calls/query x queries x s/call`
