@@ -3,6 +3,11 @@
 Format:  `YYYY-MM-DD  P#  done: … | blocked: … | tomorrow: …`
 Anything blocked for more than 24 h triggers PLAN.md section 15.2.
 
+**2026-11-12  P3**
+- done: Test runs of L0, L3, S-M and S-O: 171 of 171 questions each, no errors, frozen data, code 4b5dc29, dense retriever. They do not check claims, so the claim-filter fix does not change them (logged by the lead in DECISIONS.md). Reviewed the merged claim-filter fix v2.6 (verify.py and the judge): all 198 tests pass, and on 819 saved dev claims it changes 20, all correctly (listing restatements such as "It is a white skirt." now count as shop facts). One small gap to report as a limitation: a size complaint like "The size is too small." is also sorted as a shop fact.
+- blocked: nothing. L6, F-C, F-A and F-M had already run on test on 4b5dc29 before the freeze message; those results are set aside, not used, and the four are rerun on the freeze commit 73b5eff.
+- tomorrow: Finish L6, F-C, F-A and F-M on 73b5eff and open one PR per config (deadline Friday night).
+
 **2026-11-11  P3**
 - done: My PR #19 is merged (verifier and judge v2.5, working aspects, clarify, taste, trade-off). Compared the two review retrievers on Charan's 114 retrieval labels (docs/RETRIEVAL_EVAL.md): dense finds more of the relevant reviews than BM25 (Recall@5 0.53 against 0.38, Recall@10 0.84 against 0.48, MRR 0.90 against 0.82). Proposal: keep dense as the default.
 - blocked: test runs wait for Bharadwaj's go and the retriever choice; his 4 decisions from 5 Nov are not written down yet.
