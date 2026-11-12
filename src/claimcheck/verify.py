@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from .llm import LLMClient
+from .textutil import CATEGORY_PHRASES, COLOR_VOCAB, MATERIAL_VOCAB, tokenize
 
 _INJECTION = re.compile(
     r"ignore (all |any |the )?(previous|prior|above)|disregard .{0,30}instructions|system prompt|"
@@ -29,7 +30,7 @@ _PERCENT = re.compile(r"\d+(?:\.\d+)?\s?%")
 _SHOP_FACT = re.compile(
     r"\bmade (?:in|of|from)\b|\bimported\b|\b(?:rated|ratings?|stars?)\b|\$\s?\d|\bprices?d?\b|\bcosts?\b|\bbrand\b|"
     r"\b(?:expensive|cheaper|affordable price)\b|\bavailable in\b|\bcomes? in\b|\bsizes? (?:range|from|available)\b|"
-    r"\b(?:is|are) (?:from|by|made by)\b|\bproduc(?:es|ed)\b|\bmanufactur\w+\b|"
+    r"\b(?:is|are) (?:not )?(?:from|by|made by)\b|\bproduc(?:es|ed)\b|\bmanufactur\w+\b|"
     # v2.5: product features and shop offers the listing settles; L4 abstained on answers whose only claims were like these
     r"\b(?:closures?|pockets?|zippers?|necklines?|open back|sleeves?|prints?|patterns?|colou?rs?|included|clearance|"
     r"discounts?|sale)\b", re.I)
@@ -61,6 +62,26 @@ _COLOUR_ONLY = re.compile(
     r"purple|yellow|orange)\.?$", re.I)
 
 
+# v2.6 (2026-11-11): claims that only restate what the listing says were reaching the review checker and counted as
+# "insufficient" (dev, L4/L6: "It is a white skirt.", "The t-shirt is black.", "The sweater size is Small."). Two rules in
+# code: a short "X is <colour / material / product type>" sentence, and a size label without a fit word.
+_IDENTITY_SUBJECT = re.compile(r"^(?:it|they|(?:this|these|the) [\w' -]+?)\s+(?:is|are)\s+(?:not\s+)?(?:an?\s+)?(?P<rest>.+?)\.?$", re.I)
+_IDENTITY_WORDS = (frozenset(COLOR_VOCAB) | frozenset(MATERIAL_VOCAB)
+                   | frozenset(w for phs in CATEGORY_PHRASES.values() for ph in phs for w in ph)
+                   | frozenset("and or a an the womens women's mens men's unisex blend".split()))
+_SIZE_WORD = re.compile(r"\bsizes?\b", re.I)
+_SIZE_VALUE = re.compile(r"\b(?:xxs|xs|s|m|l|xl|xxl|xxxl|\d{1,2}|small|medium|large|petite|plus)\b", re.I)
+
+
+def _restates_listing(text: str) -> bool:
+    m = _IDENTITY_SUBJECT.match(text)
+    if m:
+        words = tokenize(m.group("rest"))
+        if words and all(w in _IDENTITY_WORDS for w in words):
+            return True
+    return bool(_SIZE_WORD.search(text) and _SIZE_VALUE.search(text) and not _FIT_FEEL.search(text))
+
+
 def names_experience(text: str) -> bool:
     return bool(_EXPERIENCE.search(text or ""))
 
@@ -73,7 +94,7 @@ def claim_kind(text: str) -> str:
         return "opinion"
     if _REVIEW_TALK.search(t):
         return "reviews"
-    if _COLOUR_ONLY.match(t):
+    if _COLOUR_ONLY.match(t) or _restates_listing(t):
         return "fact"
     if _PERCENT.search(t) and not _FIT_FEEL.search(t):
         return "fact"
