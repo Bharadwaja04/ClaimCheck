@@ -44,6 +44,29 @@ def test_claim_kind_v25(text, kind):
     assert claim_kind(text) == kind
 
 
+# v2.6: claims that only restate the listing (real claims from the saved dev runs); fit and feel claims stay with reviews
+@pytest.mark.parametrize("text, kind", [
+    ("It is a white skirt.", "fact"),
+    ("The dress is a red satin dress.", "fact"),
+    ("The t-shirt is black.", "fact"),
+    ("The polo shirt is grey.", "fact"),
+    ("The skirt is Pink/Black/Blue/White.", "fact"),
+    ("The hoodie is not from teezya.", "fact"),
+    ("It is not from rocorose.", "fact"),
+    ("The sweater size is Small.", "fact"),
+    ("The pants are size L.", "fact"),
+    ("It's available in a large size.", "fact"),
+    ("The pants fit true to size.", "experience"),
+    ("The sweater runs small.", "experience"),
+    ("The shirt is soft and comfortable.", "experience"),
+    ("The dress is black and flattering to wear.", "experience"),
+    ("The jacket keeps you warm.", "experience"),
+    ("The size runs large.", "experience"),
+])
+def test_claim_kind_v26_listing_restatements(text, kind):
+    assert claim_kind(text) == kind
+
+
 class Replies(LLMClient):
     name = "fake"
 
