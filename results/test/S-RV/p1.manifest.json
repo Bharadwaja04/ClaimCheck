@@ -1,0 +1,12 @@
+{
+  "config": "S-RV",
+  "split": "test",
+  "owner": "p1",
+  "llm": "vllm",
+  "git_sha": "73b5eff",
+  "dataset_hash": "1864cbd28f01c87d",
+  "retriever": "dense",
+  "retriever_override": null,
+  "n_queries_split": 171,
+  "finished_at": "2026-11-12T09:03:26"
+}
