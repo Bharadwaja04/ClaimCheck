@@ -135,6 +135,17 @@ def judge_claim(judge, claim: str, l, reviews: list) -> dict:
     return {"judged": MAP.get(d.get("verdict"), "unsupported"), "confidence": d.get("confidence"), "decided_by": "model"}
 
 
+# v2.6 (2026-11-11): with claim checking on, the pipeline prints "I recommend <title> (brand: ..., price: $...)." itself,
+# straight from the listing. That sentence is not a claim by the model, and judging it only produced noise (dev: "The
+# sweater is green." flagged because the title says "White ... Green"). The judge reads what the model said.
+_PRINTED_HEADER = re.compile(r"^I recommend .+? \(brand: .*?, price: \$[^)]*\)\.?\s*")
+
+
+def model_text(final_text: str) -> str:
+    """The part of an answer that the model wrote: no printed header, no code-written trade-off note."""
+    return _PRINTED_HEADER.sub("", (final_text or "").split(" Trade-off: ")[0], count=1).strip()
+
+
 def judge_claims(judge, answer: str) -> list:
     if not (answer or "").strip():
         return []
@@ -155,7 +166,7 @@ def judge_run(judge, cat, run: dict, k: int = 5) -> list:
     by_id = {r.review_id: r for r in rs}
     out = []
     # the trade-off note is written by code from catalog facts and is about another product too; there is nothing to judge
-    for claim in judge_claims(judge, run.get("final_text", "").split(" Trade-off: ")[0]):
+    for claim in judge_claims(judge, model_text(run.get("final_text", ""))):
         hits = [by_id[i] for i, s in bm.topk(claim, k) if s > 0] if bm else []
         hits = [h for h in hits if not flag_injection(h.text)]
         out.append({"text": claim, **judge_claim(judge, claim, l, hits), "evidence_ids": [h.review_id for h in hits]})

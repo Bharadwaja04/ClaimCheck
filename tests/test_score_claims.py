@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from claimcheck.eval.score_claims import fact_from_listing, judge_claim
+from claimcheck.eval.score_claims import fact_from_listing, judge_claim, model_text
 from claimcheck.llm import LLMClient
 from claimcheck.schemas import Listing, ReviewPassage
 
@@ -79,3 +79,18 @@ def test_statement_about_reviews_goes_to_the_judge_prompt():
     judge = Fake({"verdict": "contradict", "confidence": 0.9})
     out = judge_claim(judge, "The shirt has excellent reviews.", SHIRT, REVIEWS)
     assert out["judged"] == "contradicted" and out["decided_by"] == "model"
+
+
+# v2.6: the judge reads what the model said, not the header the pipeline prints from the listing
+@pytest.mark.parametrize("final_text, expected", [
+    ("I recommend Blizzard Bay Men's White Chicken Sweater, Green, Small (brand: blizzard bay, price: $27.93).", ""),
+    ("I recommend Basics Fold Over Rayon Maxi Skirt (Large, Black) (brand: basics, price: $8.01). It has soft material.",
+     "It has soft material."),
+    ("I recommend Basics Skirt (brand: basics, price: $8.01). It is soft. Trade-off: costs less, rating is lower.",
+     "It is soft."),
+    ("The BBY Women's High Waisted Yoga Pants are the best fit. They are black.",
+     "The BBY Women's High Waisted Yoga Pants are the best fit. They are black."),
+    ("", ""),
+])
+def test_model_text_drops_the_printed_header_and_tradeoff(final_text, expected):
+    assert model_text(final_text) == expected
