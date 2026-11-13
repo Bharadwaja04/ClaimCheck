@@ -97,7 +97,7 @@ Generated 2026-10-30 from the repository (`make progress`). Only what is merged 
 11 of 21 milestones done, 1 overdue.
 <!-- PROGRESS:END -->
 
-Deadlines: mid-submission Fri 30 Oct 2026 (working system plus first numbers), final Thu 19 Nov 2026.
+Deadlines: mid-submission Fri 30 Oct 2026 (working system plus first numbers), final submission Sun 15 Nov 2026.
 
 ## Run it
 
@@ -107,8 +107,44 @@ make test      # all tests, offline
 make demo      # whole pipeline on a tiny made-up catalog with a mock LLM (numbers are meaningless)
 make configs   # list the 21 configurations
 ```
-Real runs (Qwen2.5-7B on a Kaggle GPU) follow the recipe in `PLAN.md` section 11. Runs are resumable and write one file per owner per
-configuration under `results/`; each carries a manifest with the git commit, model and dataset hash.
+
+Open `demo/replay.html` in a browser to see five recorded test-set runs (plain model next to ClaimCheck). It replays saved results and calls no model.
+
+## Reproduce our results
+
+Everything below is what we ran. The plain-code steps work on any computer; the model steps need a GPU (we used a free Kaggle **GPU T4 x2** session).
+
+**1. Code.** Clone this repository. All reported test results were produced with the code at commit `73b5eff` (`src/` is identical to it on `main`). The six configurations without claim checking (`L0 L1 L3 S-M S-O S-R`) ran on the earlier commit `4b5dc29`: that commit differs from `73b5eff` only in the claim sorter (`verify.py`) and the judge (`score_claims.py`), neither of which those configurations use for their answers. Each result file has a `*.manifest.json` with the commit, data hash and model.
+
+**2. Data.** The frozen dataset is on Kaggle: https://www.kaggle.com/datasets/maramcharanteja/claimcheck-data/ (Amazon Reviews 2023, `Clothing_Shoes_and_Jewelry`, 4,000 listings, 165,852 reviews, 267 questions: dev 68 / test 171 / sealed 28). The small files are committed in `data/processed/` (`FROZEN.json`, `queries.jsonl`, personas, planted overlay reviews, retrieval labels). The two large files, `listings.jsonl` and `reviews.jsonl`, are not in git: download them from the Kaggle dataset into `data/processed/`. The harness refuses to run unless the data hash equals `1864cbd28f01c87d` (the value in `FROZEN.json`). `data_scripts/` (steps 01 to 07) shows how the dataset was built.
+
+**3. Environment.** `pip install -r requirements-run.txt` (pinned: vLLM 0.32.0, torch 2.13.0, transformers 5.16.1, sentence-transformers 5.7.0), then `pip uninstall -y torchaudio` (vLLM does not start with it). The complete package list of our Kaggle session is `results/ENV.txt`. The model is `Qwen2.5-7B-Instruct-AWQ`, no fine-tuning, temperature 0, seed 0.
+
+**4. Run configurations.** One command runs any list of the 21 configurations on the test questions; it is resumable (rerun the same command after a crash):
+
+```bash
+PYTHONPATH=src python -m claimcheck.eval.harness --configs L0,L4,L8 --split test --owner me --llm vllm --data-dir data/processed
+```
+
+Our assignments are in `assignments.json`; `make run OWNER=p1 SPLIT=test TIER=3 LLM=vllm` runs one person's list. Output: `results/test/<config>/<owner>.jsonl` (one line per question) and a manifest. The sealed split is for one final run of `L0 L4 L8` only (`--split sealed`).
+
+**5. Judge and tables.**
+
+```bash
+PYTHONPATH=src python -m claimcheck.eval.score_claims --results results --split test --llm vllm --data-dir data/processed   # judge every recommended answer (needs the GPU)
+PYTHONPATH=src python -m claimcheck.eval.aggregate    --results results --split test --data-dir data/processed --out results/summary
+PYTHONPATH=src python scripts/companion_metrics.py     --results results --split test --data-dir data/processed --out results/summary
+```
+
+Run the judge before the tables: without the judge scores the table cannot see any unsupported claim. The tables are `results/summary_test.md` (main table, McNemar tests with Holm correction) and `results/summary_test_companion.md` (strict success rate, share of answers with no checked claim).
+
+**Kaggle notebooks** (open in Kaggle, settings: GPU T4 x2, Internet on, secret `GITHUB_TOKEN`, add the `claimcheck-data` dataset as input):
+
+| Notebook | What it does |
+|---|---|
+| `notebooks/p1_kaggle_run.ipynb`, `p3_kaggle_run.ipynb` | clone, install pinned packages, check the data hash, run a person's configurations, pack the results |
+| `notebooks/p1_score_test_notebook.ipynb` | judge all test results, build the tables, pack the scored files |
+| `notebooks/p3_component_check.ipynb`, `p3_majority_check.ipynb` | component checks used for the claim-checking rule |
 
 Dataset (Kaggle): https://www.kaggle.com/datasets/maramcharanteja/claimcheck-data/
 
@@ -123,6 +159,8 @@ Dataset (Kaggle): https://www.kaggle.com/datasets/maramcharanteja/claimcheck-dat
 | `tests/` | Fixtures and tests, all offline |
 | `results/`, `labels/` | Run outputs; human label sheets |
 | `docs/` | Decision log, schema notes, prompt log, integration and launch notes |
+| `demo/` | `replay.html`: five recorded runs, plain model next to ClaimCheck (offline) |
+| `report/` | Final report (LaTeX source) |
 
 ## Limitations (stated up front)
 

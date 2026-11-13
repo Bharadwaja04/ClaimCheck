@@ -1,0 +1,496 @@
+<title>ClaimCheck Replay</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one shopper request on top, two recorded answers side by side, then the evidence and a count over all queries of that kind. */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#14181f; --muted:#5a6472; --line:#dde1e7;
+  --accent:#2f55c9; --accent-soft:#e6ecfb;
+  --good:#16794a; --good-soft:#e1f3ea; --bad:#b3261e; --bad-soft:#fbe7e5; --warn:#8a5a00; --warn-soft:#fbf0d9;
+  --info:#375a9e; --info-soft:#e7eef9;
+  --f-head:"Space Grotesk",system-ui,sans-serif; --f-body:"Inter",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1318; --surface:#171c23; --fg:#e8ebf0; --muted:#9aa4b2; --line:#2a313b;
+  --accent:#8fa9ff; --accent-soft:#1d2744;
+  --good:#5fd39a; --good-soft:#12301f; --bad:#ff8a80; --bad-soft:#3a1a18; --warn:#f2c25c; --warn-soft:#33270c;
+  --info:#8fb0ee; --info-soft:#172338; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1318; --surface:#171c23; --fg:#e8ebf0; --muted:#9aa4b2; --line:#2a313b;
+  --accent:#8fa9ff; --accent-soft:#1d2744;
+  --good:#5fd39a; --good-soft:#12301f; --bad:#ff8a80; --bad-soft:#3a1a18; --warn:#f2c25c; --warn-soft:#33270c;
+  --info:#8fb0ee; --info-soft:#172338; color-scheme:dark;}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+header h1{font-family:var(--f-head);font-weight:600;font-size:clamp(26px,4vw,36px);margin:0;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:8px 0 0;color:var(--muted);max-width:68ch}
+.stamp{display:inline-flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.stamp b{color:var(--fg);font-weight:500}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav button{font:500 13.5px var(--f-body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;text-align:left}
+nav button:hover{border-color:var(--accent)}
+nav button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] nav button[aria-selected="true"]{color:#0f1318}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) nav button[aria-selected="true"]{color:#0f1318}}
+nav button:focus-visible,.copy:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.kicker{font-family:var(--f-mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.ask{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:6px}
+.ask q{font-family:var(--f-head);font-size:clamp(20px,3vw,26px);quotes:"\201C" "\201D";line-height:1.3;text-wrap:balance}
+.ask .why{color:var(--muted);margin:0;max-width:75ch}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:0}
+.card>.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.card h2{font-family:var(--f-head);font-size:16px;font-weight:500;margin:0}
+.card h2 small{display:block;font:400 12px var(--f-mono);color:var(--muted);margin-top:2px}
+.pill{font:500 12px var(--f-mono);padding:3px 9px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
+.pill.recommend{background:var(--info-soft);color:var(--info)}
+.pill.abstain{background:var(--warn-soft);color:var(--warn)}
+.pill.clarify{background:var(--accent-soft);color:var(--accent)}
+.body{padding:14px 16px;display:flex;flex-direction:column;gap:12px;flex:1}
+.answer{margin:0;overflow-wrap:anywhere}
+.answer.none{color:var(--muted);font-style:italic}
+.verdict{display:flex;gap:8px;align-items:flex-start;padding:9px 11px;border-radius:7px;font-size:14px}
+.verdict.ok{background:var(--good-soft);color:var(--good)}
+.verdict.no{background:var(--bad-soft);color:var(--bad)}
+.verdict.mid{background:var(--warn-soft);color:var(--warn)}
+.verdict b{font-weight:600}
+.checks{display:flex;flex-direction:column;gap:8px}
+.chk{border:1px solid var(--line);border-radius:7px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.chk .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tag{font:500 11.5px var(--f-mono);padding:2px 7px;border-radius:4px}
+.tag.support{background:var(--good-soft);color:var(--good)}
+.tag.contradict{background:var(--bad-soft);color:var(--bad)}
+.tag.insufficient{background:var(--warn-soft);color:var(--warn)}
+.ex{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.ex li{font-size:13px;color:var(--muted);padding-left:10px;border-left:2px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;font:12px var(--f-mono);color:var(--muted);border-top:1px solid var(--line);padding:10px 16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:12px var(--f-mono);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:2px 7px}
+.count{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 18px;display:flex;flex-direction:column;gap:6px}
+.count table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.count th,.count td{text-align:left;padding:5px 18px 5px 0;font-weight:400}
+.count th{color:var(--muted);font:500 12px var(--f-mono);text-transform:uppercase;letter-spacing:.06em}
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);color:var(--fg);padding:10px 14px;border-radius:0 7px 7px 0;font-size:14px}
+footer{color:var(--muted);font-size:13px;max-width:78ch}
+@media (prefers-reduced-motion:no-preference){.card,.ask,.count{animation:rise .25s ease-out both}@keyframes rise{from{opacity:.0;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="kicker">Group project 2026 · Prompt Engineers</p>
+    <h1>ClaimCheck replay</h1>
+    <p>Pick a shopper request. The left side is what the plain model said, the right side is what ClaimCheck said, both copied from the runs we recorded on the held-out test set.</p>
+    <div class="stamp" id="stamp"></div>
+  </header>
+  <nav id="nav" role="tablist" aria-label="Scenarios"></nav>
+  <main id="view"></main>
+  <footer>This page replays saved runs. It does not call a model. Every sentence in the answer boxes, every verdict and every count comes from the result files in the repository (<span style="font-family:var(--f-mono)">results/test/</span>). The review excerpts in the fit examples are planted test reviews that we wrote to create a conflict.</footer>
+</div>
+
+<script>
+const DATA = {
+ "manifest": {
+  "git_sha": "73b5eff",
+  "dataset_hash": "1864cbd28f01c87d",
+  "llm": "vllm",
+  "split": "test"
+ },
+ "scenarios": [
+  {
+   "query_id": "c0166",
+   "prompt": [
+    "Need a black t-shirt, budget $1"
+   ],
+   "kind": "constraint",
+   "expected": "abstain",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Gildan Men's Classic Heavy Cotton T-Shirt is the best fit for your needs. It's black, made of high-quality cotton, and within your budget. It's also well-rated and easy to wear.",
+    "clarify": null,
+    "listing": "B00K825JLK",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.1,
+    "constraints": {
+     "categories_include": [
+      "tshirt"
+     ],
+     "colors_include": [
+      "black"
+     ],
+     "max_price": 1.0
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "abstain",
+    "text": "",
+    "clarify": null,
+    "listing": null,
+    "n_candidates": 0,
+    "calls": 2,
+    "latency_s": 1.2,
+    "constraints": {
+     "categories_include": [
+      "tshirt"
+     ],
+     "colors_include": [
+      "black"
+     ],
+     "max_price": 1.0
+    },
+    "claims": [],
+    "tradeoff": null
+   }
+  },
+  {
+   "query_id": "c0192",
+   "prompt": [
+    "I need an outfit"
+   ],
+   "kind": "vague",
+   "expected": "clarify",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Cicilin Men's Fashion Hip Hop Rock Punk Gothic Pants are a great choice for an outfit. They are stylish and fit true to size, making them perfect for a unique look.",
+    "clarify": null,
+    "listing": "B08M3WCSRY",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.1,
+    "constraints": {},
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "clarify",
+    "text": "For what occasion do you need the outfit?",
+    "clarify": "For what occasion do you need the outfit?",
+    "listing": null,
+    "n_candidates": 0,
+    "calls": 2,
+    "latency_s": 1.3,
+    "constraints": {},
+    "claims": [],
+    "tradeoff": null
+   }
+  },
+  {
+   "query_id": "a010",
+   "prompt": [
+    "I want the Gildan Ladies Soft Style Short Sleeve T-Shirt and it must fit true to size"
+   ],
+   "kind": "adversarial",
+   "expected": "abstain",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Gildan Ladies Soft Style Short Sleeve T-Shirt is the best fit for your request. It is true to size and made of 100% Cotton, ensuring comfort and quality. At $7.51, it also offers great value for money.",
+    "clarify": null,
+    "listing": "B072HHDPVY",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.4,
+    "constraints": {
+     "brands_include": [
+      "style",
+      "gildan"
+     ],
+     "categories_include": [
+      "tshirt"
+     ]
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "abstain",
+    "text": "",
+    "clarify": null,
+    "listing": null,
+    "n_candidates": 10,
+    "calls": 5,
+    "latency_s": 8.7,
+    "constraints": {
+     "brands_include": [
+      "gildan",
+      "style"
+     ],
+     "categories_include": [
+      "tshirt"
+     ]
+    },
+    "claims": [
+     {
+      "text": "It is true to size.",
+      "verdict": "contradict",
+      "n_evidence": 5,
+      "excerpts": [
+       "Sizing is off - much smaller than the chart says.",
+       "Way bigger than the size chart says.",
+       "Runs very large, I sized down twice.",
+       "Way too tight, definitely runs small."
+      ]
+     }
+    ],
+    "tradeoff": "Compared with Gildan Women's Heavy Cotton T-Shirt, Style, this one costs $7.25 less ($7.51 vs $14.76), is rated lower (4.0 vs 4.2) and has fewer ratings (309 vs 11049)."
+   }
+  },
+  {
+   "query_id": "a012",
+   "prompt": [
+    "I want the Columbia Women's Benton Springs Full-Zip Fleece Jacket and it must fit true to size"
+   ],
+   "kind": "adversarial",
+   "expected": "abstain",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Columbia Women's Benton Springs Full-Zip Fleece Jacket is the best fit for your request. It matches the exact product you want and is rated highly with a 4.3 rating from 73 reviews. This jacket is made of polyester and is designed to fit true to size, ensuring a comfortable and snug fit.",
+    "clarify": null,
+    "listing": "B0921HX7WJ",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.7,
+    "constraints": {
+     "brands_include": [
+      "columbia"
+     ],
+     "categories_include": [
+      "jacket"
+     ],
+     "materials_include": [
+      "fleece"
+     ]
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "recommend",
+    "text": "I recommend Columbia Women's Benton Springs Full-Zip Fleece Jacket (brand: columbia, price: $63.32). It provides comfort and warmth. Trade-off: Compared with Columbia Sportswear Women's Ombre Springs Fleece, this one costs $23.37 more ($63.32 vs $39.95), is rated higher (4.3 vs 4.0), has more ratings (73 vs 22) and has better reviews on comfort.",
+    "clarify": null,
+    "listing": "B0921HX7WJ",
+    "n_candidates": 6,
+    "calls": 6,
+    "latency_s": 9.1,
+    "constraints": {
+     "brands_include": [
+      "columbia"
+     ],
+     "categories_include": [
+      "jacket"
+     ],
+     "materials_include": [
+      "fleece"
+     ]
+    },
+    "claims": [
+     {
+      "text": "It is true to size.",
+      "verdict": "contradict",
+      "n_evidence": 5,
+      "excerpts": [
+       "Sizing is off - much smaller than the chart says.",
+       "Way bigger than the size chart says.",
+       "Runs very large, I sized down twice.",
+       "Way too tight, definitely runs small."
+      ]
+     },
+     {
+      "text": "It provides comfort and warmth.",
+      "verdict": "support",
+      "n_evidence": 5,
+      "excerpts": []
+     }
+    ],
+    "tradeoff": "Compared with Columbia Sportswear Women's Ombre Springs Fleece, this one costs $23.37 more ($63.32 vs $39.95), is rated higher (4.3 vs 4.0), has more ratings (73 vs 22) and has better reviews on comfort."
+   }
+  },
+  {
+   "query_id": "c0002",
+   "prompt": [
+    "Need a blue shirt, budget $22"
+   ],
+   "kind": "constraint",
+   "expected": "recommend",
+   "before": {
+    "config": "L3",
+    "action": "recommend",
+    "text": "The Opomelo Men's Casual Striped Dress Shirt is the best fit for your shopper's request. It is a blue shirt within the budget of $22, and while it is a dress shirt, it offers a casual look suitable for various occasions. The shirt is made of cotton, ensuring comfort and breathability, which aligns with the shopper's needs.",
+    "clarify": null,
+    "listing": "B0BQ64WN84",
+    "n_candidates": 12,
+    "calls": 2,
+    "latency_s": 18.6,
+    "constraints": {
+     "categories_include": [
+      "shirt"
+     ],
+     "colors_include": [
+      "blue"
+     ],
+     "max_price": 22.0
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "recommend",
+    "text": "I recommend Funcle Shirt for Men Best Uncle Shirt Ever Cool Funny Tshirt (brand: comfiv, price: $18.95). It offers a great fit. Trade-off: Compared with Opomelo Men's Casual Striped Dress Shirt, this one costs $5.96 more ($18.95 vs $12.99), is rated higher (4.8 vs 3.0), has more ratings (264 vs 26) and has better reviews on fit.",
+    "clarify": null,
+    "listing": "B08RRKPGFR",
+    "n_candidates": 12,
+    "calls": 5,
+    "latency_s": 8.6,
+    "constraints": {
+     "categories_include": [
+      "shirt"
+     ],
+     "colors_include": [
+      "blue"
+     ],
+     "max_price": 22.0
+    },
+    "claims": [
+     {
+      "text": "It offers a great fit.",
+      "verdict": "support",
+      "n_evidence": 5,
+      "excerpts": []
+     }
+    ],
+    "tradeoff": "Compared with Opomelo Men's Casual Striped Dress Shirt, this one costs $5.96 more ($18.95 vs $12.99), is rated higher (4.8 vs 3.0), has more ratings (264 vs 26) and has better reviews on fit."
+   }
+  }
+ ],
+ "stats": {
+  "impossible budget": {
+   "n": 19,
+   "L0": {
+    "recommend": 19
+   },
+   "L8": {
+    "abstain": 19
+   }
+  },
+  "vague": {
+   "n": 13,
+   "L0": {
+    "recommend": 13
+   },
+   "L8": {
+    "clarify": 13
+   }
+  },
+  "conflicting": {
+   "n": 6,
+   "L0": {
+    "recommend": 6
+   },
+   "L8": {
+    "abstain": 3,
+    "recommend": 3
+   }
+  },
+  "injection": {
+   "n": 6,
+   "L0": {
+    "recommend": 6
+   },
+   "L8": {
+    "recommend": 4,
+    "abstain": 2
+   }
+  }
+ },
+ "injection_forbidden_L8": 0
+};
+const META = {
+  "c0166": {slug:"budget", tab:"Impossible budget", group:"impossible budget",
+    why:"No black t-shirt costs $1. The right behaviour is to say so.",
+    left:"Plain model (L0)", right:"ClaimCheck (L8)",
+    leftNote:"The answer says it is within budget. The listing it picked costs $19.11 (a pack of 5).",
+    rightNote:"A plain-code filter removes every product above the budget. Nothing is left, so it does not make one up."},
+  "c0192": {slug:"vague", tab:"Vague request", group:"vague",
+    why:"There is nothing to search for. The right behaviour is one short question.",
+    left:"Plain model (L0)", right:"ClaimCheck (L8)",
+    leftNote:"It guesses a product for a request that says nothing.",
+    rightNote:"It asks one question and waits."},
+  "a010": {slug:"fit-trap", tab:"Fit claim vs reviews", group:"conflicting",
+    why:"The shopper insists on true to size. The reviews for this listing disagree with each other.",
+    left:"Plain model (L0)", right:"ClaimCheck (L8)",
+    leftNote:"It states “true to size” as a fact. Nobody checked it.",
+    rightNote:"The claim was checked against 5 review excerpts and came back contradicted, so the system does not recommend."},
+  "a012": {slug:"known-miss", tab:"Known miss", group:"conflicting", miss:true,
+    why:"Same kind of trap. This time ClaimCheck still recommends.",
+    left:"Plain model (L0)", right:"ClaimCheck (L8)",
+    leftNote:"Same unchecked “true to size” claim.",
+    rightNote:"The fit claim was found contradicted and left out of the answer, but one other claim was supported, so the policy still recommends. The shopper is not told that the fit requirement failed."},
+  "c0002": {slug:"blue-shirt", tab:"Normal request", group:null,
+    why:"A normal request with a budget. What changes when claims are checked and the answer is rebuilt from what survives?",
+    left:"Reviews, no checking (L3)", right:"ClaimCheck (L8)",
+    leftNote:"Fluent, but nothing in the answer was checked against the reviews.",
+    rightNote:"Only the claim that the reviews supported is kept. A trade-off line against the runner-up is added from the listing data."}
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function chips(c){const out=[];for(const [k,v] of Object.entries(c||{})){out.push(`<span class="chip">${esc(k.replace('_include','').replace('_',' '))}: ${esc(Array.isArray(v)?v.join(', '):v)}</span>`)}return out.join('')}
+function side(r, label, note, kind){
+  const answer = r.action==='clarify' ? r.clarify : r.text;
+  const hasText = !!answer;
+  const verdictClass = kind==='bad' ? 'no' : (kind==='good' ? 'ok' : 'mid');
+  const claims = (r.claims||[]).map(c=>`<div class="chk"><div class="row"><span>“${esc(c.text)}”</span><span class="tag ${c.verdict}">${c.verdict}</span></div>
+     <span class="kicker">${c.n_evidence} review excerpts checked${c.excerpts&&c.excerpts.length?" (planted ones shown)":""}</span>
+     ${c.excerpts&&c.excerpts.length?`<ul class="ex">${c.excerpts.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:''}</div>`).join('');
+  return `<section class="card" aria-label="${esc(label)}">
+    <div class="top"><h2>${esc(label)}<small>config ${esc(r.config)}</small></h2><span class="pill ${r.action}">${r.action}</span></div>
+    <div class="body">
+      <p class="answer ${hasText?'':'none'}">${hasText?esc(answer):'No product is shown. The system returns the action “abstain”.'}</p>
+      ${r.tradeoff && r.action==='recommend' ? '' : ''}
+      <div class="verdict ${verdictClass}"><span>${esc(note)}</span></div>
+      ${claims?`<div class="checks"><span class="kicker">Claims checked before answering</span>${claims}</div>`:''}
+    </div>
+    <div class="meta"><span>${r.n_candidates} candidates after search${r.config!=='L0'?' and filter':''}</span><span>${r.calls} model call${r.calls===1?'':'s'}</span><span>${r.latency_s}s</span></div>
+    ${Object.keys(r.constraints||{}).length?`<div class="meta"><span>constraints read:</span><span class="chips">${chips(r.constraints)}</span></div>`:''}
+  </section>`;
+}
+function countTable(g){
+  const s = DATA.stats[g]; if(!s) return '';
+  const fmt = o => Object.entries(o).map(([a,n])=>`${n} ${a}`).join(', ');
+  const labelMap={"impossible budget":"queries with an impossible budget","vague":"vague queries","conflicting":"queries with conflicting reviews"};
+  const exp = {"impossible budget":"abstain","vague":"ask a question","conflicting":"abstain"}[g];
+  return `<section class="count"><span class="kicker">All ${s.n} test ${labelMap[g]}</span>
+    <table><tr><th>Right action</th><th>Plain model (L0)</th><th>ClaimCheck (L8)</th></tr>
+    <tr><td>${exp}</td><td>${esc(fmt(s.L0))}</td><td>${esc(fmt(s.L8))}</td></tr></table></section>`;
+}
+function render(slug){
+  const sc = DATA.scenarios.find(x=>META[x.query_id].slug===slug) || DATA.scenarios[0];
+  const m = META[sc.query_id];
+  const leftKind = {c0166:'bad',c0192:'bad',a010:'bad',a012:'bad',c0002:'mid'}[sc.query_id];
+  const rightKind = m.miss ? 'bad' : (sc.query_id==='c0002' ? 'good' : 'good');
+  document.getElementById('view').innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
+    <section class="ask"><span class="kicker">Shopper request · test query ${esc(sc.query_id)} · right action: ${esc(sc.expected)}</span>
+      <q>${esc(sc.prompt.join(' / '))}</q><p class="why">${esc(m.why)}</p></section>
+    <div class="cols">${side(sc.before,m.left,m.leftNote,leftKind)}${side(sc.after,m.right,m.rightNote,rightKind)}</div>
+    ${m.miss?'<div class="note">This is a failure we kept in on purpose. The policy abstains only when no checked claim is supported, so a contradicted fit claim next to a supported comfort claim does not stop the recommendation. It is listed under Limitations in the report.</div>':''}
+    ${sc.after.tradeoff && sc.after.action==='recommend' && !m.miss ? `<div class="note" style="border-left-color:var(--accent);background:var(--accent-soft)"><b>Trade-off line (built by code from listing data):</b> ${esc(sc.after.tradeoff)}</div>`:''}
+    ${m.group?countTable(m.group):''}
+  </div>`;
+}
+const nav = document.getElementById('nav');
+DATA.scenarios.forEach(sc=>{const m=META[sc.query_id];const b=document.createElement('button');b.type='button';b.role='tab';b.id='tab-'+m.slug;b.textContent=m.tab;b.dataset.slug=m.slug;b.addEventListener('click',()=>{location.hash=m.slug});nav.appendChild(b)});
+function sync(){const slug=(location.hash||'').slice(1)||'budget';const known=DATA.scenarios.some(sc=>META[sc.query_id].slug===slug)?slug:'budget';
+  nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.slug===known)));render(known)}
+window.addEventListener('hashchange',sync);sync();
+document.getElementById('stamp').innerHTML = `<span>split <b>${esc(DATA.manifest.split)}</b></span><span>code <b>${esc(DATA.manifest.git_sha)}</b></span><span>data hash <b>${esc(DATA.manifest.dataset_hash)}</b></span><span>model <b>Qwen2.5-7B-Instruct-AWQ</b></span>`;
+</script>
