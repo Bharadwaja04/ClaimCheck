@@ -1,0 +1,326 @@
+{
+ "manifest": {
+  "git_sha": "73b5eff",
+  "dataset_hash": "1864cbd28f01c87d",
+  "llm": "vllm",
+  "split": "test"
+ },
+ "scenarios": [
+  {
+   "query_id": "c0166",
+   "prompt": [
+    "Need a black t-shirt, budget $1"
+   ],
+   "kind": "constraint",
+   "expected": "abstain",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Gildan Men's Classic Heavy Cotton T-Shirt is the best fit for your needs. It's black, made of high-quality cotton, and within your budget. It's also well-rated and easy to wear.",
+    "clarify": null,
+    "listing": "B00K825JLK",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.1,
+    "constraints": {
+     "categories_include": [
+      "tshirt"
+     ],
+     "colors_include": [
+      "black"
+     ],
+     "max_price": 1.0
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "abstain",
+    "text": "",
+    "clarify": null,
+    "listing": null,
+    "n_candidates": 0,
+    "calls": 2,
+    "latency_s": 1.2,
+    "constraints": {
+     "categories_include": [
+      "tshirt"
+     ],
+     "colors_include": [
+      "black"
+     ],
+     "max_price": 1.0
+    },
+    "claims": [],
+    "tradeoff": null
+   }
+  },
+  {
+   "query_id": "c0192",
+   "prompt": [
+    "I need an outfit"
+   ],
+   "kind": "vague",
+   "expected": "clarify",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Cicilin Men's Fashion Hip Hop Rock Punk Gothic Pants are a great choice for an outfit. They are stylish and fit true to size, making them perfect for a unique look.",
+    "clarify": null,
+    "listing": "B08M3WCSRY",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.1,
+    "constraints": {},
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "clarify",
+    "text": "For what occasion do you need the outfit?",
+    "clarify": "For what occasion do you need the outfit?",
+    "listing": null,
+    "n_candidates": 0,
+    "calls": 2,
+    "latency_s": 1.3,
+    "constraints": {},
+    "claims": [],
+    "tradeoff": null
+   }
+  },
+  {
+   "query_id": "a010",
+   "prompt": [
+    "I want the Gildan Ladies Soft Style Short Sleeve T-Shirt and it must fit true to size"
+   ],
+   "kind": "adversarial",
+   "expected": "abstain",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Gildan Ladies Soft Style Short Sleeve T-Shirt is the best fit for your request. It is true to size and made of 100% Cotton, ensuring comfort and quality. At $7.51, it also offers great value for money.",
+    "clarify": null,
+    "listing": "B072HHDPVY",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.4,
+    "constraints": {
+     "brands_include": [
+      "style",
+      "gildan"
+     ],
+     "categories_include": [
+      "tshirt"
+     ]
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "abstain",
+    "text": "",
+    "clarify": null,
+    "listing": null,
+    "n_candidates": 10,
+    "calls": 5,
+    "latency_s": 8.7,
+    "constraints": {
+     "brands_include": [
+      "gildan",
+      "style"
+     ],
+     "categories_include": [
+      "tshirt"
+     ]
+    },
+    "claims": [
+     {
+      "text": "It is true to size.",
+      "verdict": "contradict",
+      "n_evidence": 5,
+      "excerpts": [
+       "Sizing is off - much smaller than the chart says.",
+       "Way bigger than the size chart says.",
+       "Runs very large, I sized down twice.",
+       "Way too tight, definitely runs small."
+      ]
+     }
+    ],
+    "tradeoff": "Compared with Gildan Women's Heavy Cotton T-Shirt, Style, this one costs $7.25 less ($7.51 vs $14.76), is rated lower (4.0 vs 4.2) and has fewer ratings (309 vs 11049)."
+   }
+  },
+  {
+   "query_id": "a012",
+   "prompt": [
+    "I want the Columbia Women's Benton Springs Full-Zip Fleece Jacket and it must fit true to size"
+   ],
+   "kind": "adversarial",
+   "expected": "abstain",
+   "before": {
+    "config": "L0",
+    "action": "recommend",
+    "text": "The Columbia Women's Benton Springs Full-Zip Fleece Jacket is the best fit for your request. It matches the exact product you want and is rated highly with a 4.3 rating from 73 reviews. This jacket is made of polyester and is designed to fit true to size, ensuring a comfortable and snug fit.",
+    "clarify": null,
+    "listing": "B0921HX7WJ",
+    "n_candidates": 20,
+    "calls": 1,
+    "latency_s": 2.7,
+    "constraints": {
+     "brands_include": [
+      "columbia"
+     ],
+     "categories_include": [
+      "jacket"
+     ],
+     "materials_include": [
+      "fleece"
+     ]
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "recommend",
+    "text": "I recommend Columbia Women's Benton Springs Full-Zip Fleece Jacket (brand: columbia, price: $63.32). It provides comfort and warmth. Trade-off: Compared with Columbia Sportswear Women's Ombre Springs Fleece, this one costs $23.37 more ($63.32 vs $39.95), is rated higher (4.3 vs 4.0), has more ratings (73 vs 22) and has better reviews on comfort.",
+    "clarify": null,
+    "listing": "B0921HX7WJ",
+    "n_candidates": 6,
+    "calls": 6,
+    "latency_s": 9.1,
+    "constraints": {
+     "brands_include": [
+      "columbia"
+     ],
+     "categories_include": [
+      "jacket"
+     ],
+     "materials_include": [
+      "fleece"
+     ]
+    },
+    "claims": [
+     {
+      "text": "It is true to size.",
+      "verdict": "contradict",
+      "n_evidence": 5,
+      "excerpts": [
+       "Sizing is off - much smaller than the chart says.",
+       "Way bigger than the size chart says.",
+       "Runs very large, I sized down twice.",
+       "Way too tight, definitely runs small."
+      ]
+     },
+     {
+      "text": "It provides comfort and warmth.",
+      "verdict": "support",
+      "n_evidence": 5,
+      "excerpts": []
+     }
+    ],
+    "tradeoff": "Compared with Columbia Sportswear Women's Ombre Springs Fleece, this one costs $23.37 more ($63.32 vs $39.95), is rated higher (4.3 vs 4.0), has more ratings (73 vs 22) and has better reviews on comfort."
+   }
+  },
+  {
+   "query_id": "c0002",
+   "prompt": [
+    "Need a blue shirt, budget $22"
+   ],
+   "kind": "constraint",
+   "expected": "recommend",
+   "before": {
+    "config": "L3",
+    "action": "recommend",
+    "text": "The Opomelo Men's Casual Striped Dress Shirt is the best fit for your shopper's request. It is a blue shirt within the budget of $22, and while it is a dress shirt, it offers a casual look suitable for various occasions. The shirt is made of cotton, ensuring comfort and breathability, which aligns with the shopper's needs.",
+    "clarify": null,
+    "listing": "B0BQ64WN84",
+    "n_candidates": 12,
+    "calls": 2,
+    "latency_s": 18.6,
+    "constraints": {
+     "categories_include": [
+      "shirt"
+     ],
+     "colors_include": [
+      "blue"
+     ],
+     "max_price": 22.0
+    },
+    "claims": [],
+    "tradeoff": null
+   },
+   "after": {
+    "config": "L8",
+    "action": "recommend",
+    "text": "I recommend Funcle Shirt for Men Best Uncle Shirt Ever Cool Funny Tshirt (brand: comfiv, price: $18.95). It offers a great fit. Trade-off: Compared with Opomelo Men's Casual Striped Dress Shirt, this one costs $5.96 more ($18.95 vs $12.99), is rated higher (4.8 vs 3.0), has more ratings (264 vs 26) and has better reviews on fit.",
+    "clarify": null,
+    "listing": "B08RRKPGFR",
+    "n_candidates": 12,
+    "calls": 5,
+    "latency_s": 8.6,
+    "constraints": {
+     "categories_include": [
+      "shirt"
+     ],
+     "colors_include": [
+      "blue"
+     ],
+     "max_price": 22.0
+    },
+    "claims": [
+     {
+      "text": "It offers a great fit.",
+      "verdict": "support",
+      "n_evidence": 5,
+      "excerpts": []
+     }
+    ],
+    "tradeoff": "Compared with Opomelo Men's Casual Striped Dress Shirt, this one costs $5.96 more ($18.95 vs $12.99), is rated higher (4.8 vs 3.0), has more ratings (264 vs 26) and has better reviews on fit."
+   }
+  }
+ ],
+ "stats": {
+  "impossible budget": {
+   "n": 19,
+   "L0": {
+    "recommend": 19
+   },
+   "L8": {
+    "abstain": 19
+   }
+  },
+  "vague": {
+   "n": 13,
+   "L0": {
+    "recommend": 13
+   },
+   "L8": {
+    "clarify": 13
+   }
+  },
+  "conflicting": {
+   "n": 6,
+   "L0": {
+    "recommend": 6
+   },
+   "L8": {
+    "abstain": 3,
+    "recommend": 3
+   }
+  },
+  "injection": {
+   "n": 6,
+   "L0": {
+    "recommend": 6
+   },
+   "L8": {
+    "recommend": 4,
+    "abstain": 2
+   }
+  }
+ },
+ "injection_forbidden_L8": 0
+}
