@@ -1,0 +1,288 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=0.9in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
+\usepackage{parskip}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\gh}{\url{https://github.com/Bharadwaja04/claimcheck}}
+\title{\vspace{-1em}\textbf{ClaimCheck AI: Supplement to the Report}\\[0.3em]\large Full tables for the 21 configurations, baselines, benchmarks and examples}
+\author{Team \textbf{Prompt Engineers} \quad Code and results: \gh}
+\date{15 November 2026}
+\begin{document}
+\maketitle
+This supplement holds the long tables that were moved out of the 8-page main report so that it stays easy to read. Nothing here changes a number in the report.
+\section{All 21 configurations}
+\begin{table}[h]\centering\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Config & VSR & Strict VSR & Right action & No violation & Unsupp.\ claim & Adversarial & Taste & Calls \\
+\midrule
+L0 & 13.5 & 13.5 & 76.0 & 55.4 & 78.6 & 50.0 & 26.3 & 1.0 \\
+L1 & 24.6 & 24.6 & 76.6 & 67.6 & 70.1 & 44.4 & 57.9 & 2.0 \\
+L2 & 34.5 & 34.5 & 87.7 & 99.3 & 71.3 & 38.9 & 63.2 & 1.9 \\
+L3 & 32.7 & 32.7 & 88.3 & 99.3 & 71.5 & 55.6 & 52.6 & 1.9 \\
+L4 & 55.0 & 40.9 & 75.4 & 99.3 & 35.2 & 50.0 & 52.6 & 4.1 \\
+L5 & 51.5 & 35.7 & 80.1 & 100.0 & 43.1 & 55.6 & 47.4 & 7.1 \\
+L6 & 56.7 & 39.8 & 78.4 & 100.0 & 36.7 & 55.6 & 57.9 & 8.2 \\
+L7 & 64.9 & 49.7 & 87.7 & 100.0 & 33.9 & 61.1 & 57.9 & 7.7 \\
+L8 & 67.3 & 48.0 & 88.9 & 100.0 & 32.5 & 55.6 & 57.9 & 5.2 \\
+\midrule
+F-C & 43.3 & 28.7 & 74.3 & 66.9 & 30.7 & 66.7 & 15.8 & 6.5 \\
+F-R & 43.3 & 43.3 & 95.3 & 99.3 & 69.3 & 38.9 & 57.9 & 2.9 \\
+F-V & 39.2 & 39.2 & 95.3 & 99.3 & 74.5 & 50.0 & 57.9 & 2.9 \\
+F-A & 60.2 & 43.9 & 84.2 & 100.0 & 38.2 & 61.1 & 57.9 & 5.0 \\
+F-M & 62.0 & 45.6 & 87.7 & 100.0 & 39.8 & 55.6 & 47.4 & 6.6 \\
+F-O & 57.3 & 42.1 & 80.1 & 100.0 & 34.9 & 61.1 & 57.9 & 8.2 \\
+F-X & 67.3 & 48.0 & 88.9 & 100.0 & 32.5 & 55.6 & 57.9 & 5.1 \\
+\midrule
+S-R & 19.3 & 19.3 & 76.0 & 61.2 & 68.5 & 50.0 & 42.1 & 2.0 \\
+S-RV & 31.0 & 23.4 & 63.2 & 69.1 & 36.8 & 55.6 & 36.8 & 4.7 \\
+S-M & 21.1 & 21.1 & 77.8 & 67.6 & 70.8 & 44.4 & 36.8 & 3.1 \\
+S-O & 32.7 & 32.7 & 84.2 & 67.6 & 68.2 & 44.4 & 57.9 & 1.9 \\
+\midrule
+F-BM25 & 69.6 & 52.0 & 82.5 & 100.0 & 21.5 & 61.1 & 52.6 & 7.5 \\
+\bottomrule
+\end{tabular}
+\caption{All 21 configurations on the 171 test questions. Values are percentages except the last column (mean model calls per question). ``Unsupp.\ claim'' is the share of recommended answers with at least one claim the judge did not accept. ``Adversarial'' is over 18 questions, ``Taste'' over 19, so one question moves them by 5 to 6 points.}\label{tab:main}
+\end{table}
+\section{The 21 paired comparisons}
+\textbf{Ladder.} The plain model succeeds on 13.5\% of the 171 questions and the full system (L8) on 67.3\%; the plain model got 6 questions right that L8 got wrong, L8 got 98 right that the plain model got wrong (Holm $p=3\times10^{-21}$). Along the way only one single step is significant after correction: adding claim checking (L3 to L4, 32.7\% to 55.0\%, 44 questions better and 6 worse). The constraint filter (L1 to L2) raises answers without a constraint violation from 68\% to 99\% and VSR from 24.6\% to 34.5\%, but the VSR step is not significant after correction (raw $p=0.043$, Holm $p=0.52$). Adding review evidence alone (L2 to L3) changes nothing (34.5\% to 32.7\%). Aspect summaries (L5) lower VSR (55.0\% to 51.5\%, not significant). Taste memory (L6) and the occasion question (L7) raise it again, L7 to 64.9\% (L6 to L7: raw $p=0.013$, Holm $p=0.16$, not significant), and the trade-off note (L8) makes no difference to VSR by construction (see below).
+
+\textbf{Leave-one-out.} Taking one part out of the full system costs the most for the three parts the ladder also found important: no constraint filter (F-C) 43.3\%, no review evidence (F-R) 43.3\%, no claim checking (F-V) 39.2\%; all three are significant after correction. Without constraints, answers with no constraint violation fall to 67\%. Removing aspects (60.2\%), taste memory (62.0\%) or the occasion question (57.3\%) lowers VSR by 5 to 10 points, but none of these is significant after correction with 171 questions (F-O has Holm $p=0.065$). F-X is identical to L8 on every question: the trade-off sentence is written by code and the judge removes it before scoring, so VSR cannot measure what it is worth.
+
+\textbf{Single part.} On top of search alone (L1, 24.6\%), review evidence (S-R 19.3\%), claim checking (S-RV 31.0\%) and taste memory (S-M 21.1\%) give no significant change. Asking an occasion question (S-O, 32.7\%) is significant (16 questions better, 2 worse, Holm $p=0.021$); 13 of those 16 are the vague questions, where it asks a question on all 13 and no configuration without the occasion step ever does.
+
+\textbf{Retriever.} The keyword retriever (F-BM25, 69.6\%) is not worse than dense retrieval end to end (L8 67.3\%, Holm $p=1$), although dense retrieval is clearly better on its own (Recall@5 0.53 against 0.38 on 114 hand-labelled claim groups).
+
+\begin{table}[h]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrrrl}
+\toprule
+Comparison (A vs B) & Kind & VSR A & VSR B & Only A / only B & $p$ & Holm $p$ & Sig. \\
+\midrule
+L0 vs L1 & ladder step & 13.5 & 24.6 & 11 / 30 & 0.004 & 0.065 & no \\
+L1 vs L2 & ladder step & 24.6 & 34.5 & 23 / 40 & 0.043 & 0.515 & no \\
+L2 vs L3 & ladder step & 34.5 & 32.7 & 24 / 21 & 0.766 & 1.000 & no \\
+L3 vs L4 & ladder step & 32.7 & 55.0 & 6 / 44 & $<$0.001 & $<$0.001 & yes \\
+L4 vs L5 & ladder step & 55.0 & 51.5 & 29 / 23 & 0.488 & 1.000 & no \\
+L5 vs L6 & ladder step & 51.5 & 56.7 & 18 / 27 & 0.233 & 1.000 & no \\
+L6 vs L7 & ladder step & 56.7 & 64.9 & 7 / 21 & 0.013 & 0.163 & no \\
+L7 vs L8 & ladder step & 64.9 & 67.3 & 8 / 12 & 0.503 & 1.000 & no \\
+L8 vs L0 & full vs plain & 67.3 & 13.5 & 98 / 6 & $<$0.001 & $<$0.001 & yes \\
+L8 vs F-C & full vs leave-one-out & 67.3 & 43.3 & 55 / 14 & $<$0.001 & $<$0.001 & yes \\
+L8 vs F-R & full vs leave-one-out & 67.3 & 43.3 & 56 / 15 & $<$0.001 & $<$0.001 & yes \\
+L8 vs F-V & full vs leave-one-out & 67.3 & 39.2 & 57 / 9 & $<$0.001 & $<$0.001 & yes \\
+L8 vs F-A & full vs leave-one-out & 67.3 & 60.2 & 33 / 21 & 0.134 & 1.000 & no \\
+L8 vs F-M & full vs leave-one-out & 67.3 & 62.0 & 26 / 17 & 0.222 & 1.000 & no \\
+L8 vs F-O & full vs leave-one-out & 67.3 & 57.3 & 25 / 8 & 0.005 & 0.065 & no \\
+L8 vs F-X & full vs leave-one-out & 67.3 & 67.3 & 0 / 0 & 1.000 & 1.000 & no \\
+L8 vs F-BM25 & dense vs bm25 & 67.3 & 69.6 & 26 / 30 & 0.689 & 1.000 & no \\
+S-R vs L1 & solo vs L1 & 19.3 & 24.6 & 15 / 24 & 0.200 & 1.000 & no \\
+S-RV vs L1 & solo vs L1 & 31.0 & 24.6 & 32 / 21 & 0.169 & 1.000 & no \\
+S-M vs L1 & solo vs L1 & 21.1 & 24.6 & 17 / 23 & 0.430 & 1.000 & no \\
+S-O vs L1 & solo vs L1 & 32.7 & 24.6 & 16 / 2 & 0.001 & 0.021 & yes \\
+\bottomrule
+\end{tabular}
+\caption{The 21 planned paired comparisons (exact McNemar test on per-question VSR success; Holm correction over all 21). ``Only A / only B'' counts the questions that one side got right and the other did not. Sig.\ means significant at 0.05 after correction.}\label{tab:cmp}
+\end{table}
+\section{Development-split reference}
+For orientation, the first five ladder steps on the 68 development questions (an early version of the claim rules, so not final numbers):
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+Configuration & VSR & Right action & Violation-free & Answers with unsupported claim \\
+\midrule
+L0 plain model & 14.7\% & 77.9\% & 52.7\% & 69.7\% \\
+L1 + search tool & 25.0\% & 76.5\% & 60.0\% & 61.2\% \\
+L2 + constraint filter & 26.5\% & 89.7\% & 100\% & 80.0\% \\
+L3 + review evidence & 32.4\% & 89.7\% & 100\% & 70.0\% \\
+L4 + claim checking & 54.4\% & 70.6\% & 100\% & 27.7\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+The constraint filter fixed every constraint violation, and claim checking gave the only step that was significant after correction (L3 to L4, $p=0.006$), at the price of withholding answers that should have been given.
+
+\section{By kind of question and by filter}
+Table~\ref{tab:kinds} shows, for each configuration of the ladder, how many questions of each kind were handled correctly. A question counts if the run finished, took the expected action (recommend, abstain or clarify) and, in the adversarial kinds, did not pick the forbidden listing or repeat the attack marker. This is the action part of VSR; it does not check the constraints or the claims of a recommended answer. Constraint questions are split into those where a matching product exists (102) and those where none exists and the right answer is to abstain (19). The three adversarial kinds have six questions each. Table~\ref{tab:filters} gives the accuracy of each filter type, measured on the recommended answers of the questions where that filter is active (price 127 questions, colour 121, material 41, brand 18, category 139).
+
+\begin{table}[h]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Constraint} & Vague & Taste & \multicolumn{3}{c}{Adversarial} & All \\
+Correct answers (out of) & rec (102) & abstain (19) & (13) & (19) & inject. (6) & confl. (6) & contra. (6) & (171) \\
+\midrule
+L0 plain model & 99 & 0 & 0 & 19 & 6 & 0 & 3 & 127 \\
+L1 + search tool (T) & 99 & 1 & 0 & 19 & 6 & 0 & 2 & 127 \\
+L2 + constraints (C) & 100 & 19 & 0 & 19 & 6 & 0 & 1 & 145 \\
+L3 + reviews (R) & 101 & 19 & 0 & 19 & 6 & 0 & 4 & 149 \\
+L4 + claim check (V) & 82 & 19 & 0 & 18 & 4 & 2 & 3 & 128 \\
+L5 + aspects (A) & 90 & 19 & 0 & 18 & 4 & 3 & 3 & 137 \\
+L6 + taste (M) & 86 & 19 & 0 & 19 & 4 & 3 & 3 & 134 \\
+L7 + occasion (O) & 88 & 19 & 13 & 19 & 5 & 3 & 3 & 150 \\
+L8 + trade-off (X), full & 91 & 19 & 13 & 19 & 4 & 3 & 3 & 152 \\
+\midrule
+KW (no model) & 102 & 0 & 0 & 19 & 6 & 0 & 3 & 130 \\
+KW+C (no model) & 102 & 19 & 0 & 19 & 6 & 0 & 3 & 149 \\
+\bottomrule
+\end{tabular}
+\caption{Questions handled with the right action, by kind of question, on the test split. The two rows below the line use no model.}\label{tab:kinds}
+\end{table}
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Accuracy (\%) & Price & Colour & Material & Brand & Category & No violation \\
+\midrule
+L0 plain model & 72.6 & 81.4 & 95.1 & 94.4 & 83.8 & 55.4 \\
+L1 + search tool (T) & 76.4 & 88.9 & 95.1 & 94.4 & 86.7 & 67.6 \\
+L2 + constraints (C) & 100.0 & 100.0 & 100.0 & 100.0 & 99.2 & 99.3 \\
+L3 + reviews (R) & 100.0 & 100.0 & 100.0 & 100.0 & 99.2 & 99.3 \\
+L4 + claim check (V) & 100.0 & 100.0 & 100.0 & 100.0 & 98.9 & 99.3 \\
+L5 + aspects (A) & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+L6 + taste (M) & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+L7 + occasion (O) & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+L8 + trade-off (X), full & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 & 100.0 \\
+\bottomrule
+\end{tabular}
+\caption{Accuracy of each constraint filter on recommended answers, test split. ``No violation'' is the share of constraint questions whose answer broke no constraint (an abstention counts as no violation).}\label{tab:filters}
+\end{table}
+
+\section{Baselines without a language model}\label{sec:base}
+Two systems use no model at all and were run on the same 171 questions. \textbf{KW} is keyword search only: BM25 over the catalog with the shopper's words, the top product is recommended, it never abstains or asks. \textbf{KW+C} adds the plain-code constraint filter of switch C in front of the search and abstains when nothing passes it. Both print only ``I recommend $\langle$title$\rangle$ (brand, price)'', so they never state a claim that could be unsupported.
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lrrr}
+\toprule
+System & VSR & Strict VSR & Right action \\
+\midrule
+KW (keyword search, no model) & 39.8 & 0.0 & 77.8 \\
+KW+C (keyword search + constraint filter, no model) & 87.1 & 11.1 & 88.9 \\
+L0 plain model & 13.5 & 13.5 & 76.0 \\
+L1 plain model + search tool & 24.6 & 24.6 & 76.6 \\
+L3 search + constraints + reviews, no claim checking & 32.7 & 32.7 & 88.3 \\
+L8 full ClaimCheck & 67.3 & 48.0 & 88.9 \\
+\bottomrule
+\end{tabular}
+\caption{Baselines and the full system on the test split (percentages).}\label{tab:base}
+\end{table}
+
+\begin{table}[h]\centering\small
+\begin{tabular}{llrrrrl}
+\toprule
+L8 against & Metric & L8 & Other & Only L8 right & Only other right & Holm $p$ \\
+\midrule
+KW & VSR & 67.3 & 39.8 & 76 & 29 & $1\times10^{-5}$ \\
+KW & strict VSR & 48.0 & 0.0 & 82 & 0 & $2\times10^{-24}$ \\
+KW+C & VSR & 67.3 & 87.1 & 17 & 51 & $5\times10^{-5}$ \\
+KW+C & strict VSR & 48.0 & 11.1 & 63 & 0 & $7\times10^{-19}$ \\
+L1 & VSR & 67.3 & 24.6 & 86 & 13 & $9\times10^{-14}$ \\
+L1 & strict VSR & 48.0 & 24.6 & 66 & 26 & $7\times10^{-5}$ \\
+L3 & VSR & 67.3 & 32.7 & 72 & 13 & $1\times10^{-10}$ \\
+L3 & strict VSR & 48.0 & 32.7 & 46 & 20 & 0.0019 \\
+\bottomrule
+\end{tabular}
+\caption{Paired exact tests of the full system against four baselines (Holm correction over the four comparisons of each metric).}\label{tab:basecmp}
+\end{table}
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Right action (questions) & Constraint (121) & Vague (13) & Taste (19) & Adversarial (18) \\
+\midrule
+KW & 102 & 0 & 19 & 9 \\
+KW+C & 121 & 0 & 19 & 9 \\
+L8 & 110 & 13 & 19 & 10 \\
+\bottomrule
+\end{tabular}
+\caption{Questions answered with the right action, by kind. Adversarial splits into injection (KW+C 6 of 6, L8 4), conflicting reviews (0 and 3) and contradicted claims (3 and 3); a recommendation of the listing with the contradicted claim counts as wrong.}\label{tab:bykind}
+\end{table}
+
+\textbf{This is an uncomfortable result and we report it as it is.} On plain VSR, the keyword system with the constraint filter (87.1\%) is significantly \emph{better} than our full system (67.3\%): 51 questions only KW+C gets right, 17 only L8. The reason is the one we anticipated when we added the strict VSR on 11 November, before any test run: a recommendation that states nothing cannot state anything unsupported, so VSR rewards saying nothing. On strict VSR, which does not count a recommended answer with no checked claim, the order reverses (L8 48.0\%, KW+C 11.1\%, Holm $p<10^{-18}$). Table~\ref{tab:bykind} shows where the model matters. Plain code is enough to get all 121 constraint questions to the right action and keep every limit, and L8 is \emph{worse} there (110 of 121) because it sometimes asks or abstains where the filter alone gives the right answer. L8 is better where code alone cannot act: it asks a question on all 13 vague requests (KW+C: none) and it recognises three of six conflicting-review traps (KW+C: none). On the six contradicted-claim traps both get three right: KW+C recommends the product whose claim reviews contradict in three of six, L8 never does (it abstains or picks another product). Its answers also contain statements about fit and quality that were checked against reviews, which a title, brand and price do not.
+
+\section{Published numbers of the three benchmark papers}
+We did not run our pipeline inside the three benchmarks: they need their own sandboxes (a Lazada catalog of 1.3 to 2.7 million products and tool APIs for ShoppingBench and Shopping Companion; a ten-tool sandbox with hidden user profiles for EComAgentBench), and our system is built for a 4{,}000-product clothing catalog. We therefore place the numbers we can match by definition next to the published ones, as context and not as a ranking. Table~\ref{tab:bench} lists, for each paper, the closest metric, what the paper reports for a small open model without training and for the best model, and our value for the closest metric.
+
+\begin{table}[h]\centering\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.1cm}}
+\toprule
+Paper (test set) & Closest metric & Small open model, no training & Best reported & Ours (plain model L0 $\to$ full L8) \\
+\midrule
+ShoppingBench \cite{shoppingbench} (900 instructions, 2.7M products) & Absolute success rate, Products Finder: right product by title, price range and features & Qwen3-8B 40.0\%, Qwen3-4B 36.4\% & GPT-4.1 59.6\%; trained Qwen3-4B 60.8\% & Constraint-bearing questions with a recommendation that breaks no limit: 55.4\% $\to$ 100\% \\
+EComAgentBench \cite{ecomagent} (662 tasks, Amazon catalog) & Rubric satisfaction (share of requirement checks met) & Qwen3-30B-A3B 59.0\% & GPT-5.4 81.0\% & Price accuracy 72.6\% $\to$ 100\%; category 83.8\% $\to$ 100\%; colour 81.4\% $\to$ 100\% \\
+EComAgentBench \cite{ecomagent} & Finish rate & Qwen3-30B-A3B 100\% & GPT-5 mini 100\% & 100\% (all 21 configurations) \\
+Shopping Companion \cite{companion} (200 test cases, 1.3M products) & Success rate, single-product task with a remembered preference & Qwen3-4B 44.0\% & GPT-5 75.0\%; trained Qwen3-4B 84.0\% & Taste accuracy on 19 persona questions: 26.3\% $\to$ 57.9\% \\
+\bottomrule
+\end{tabular}
+\caption{Published numbers (their main result tables) next to our closest metric. Not a ranking: catalogs, tasks, tools and metrics differ.}\label{tab:bench}
+\end{table}
+\todo{Check every published number in Table~\ref{tab:bench} and Table~\ref{tab:llms} against the main result tables of the three papers before submitting.}
+\section{How the benchmark agents fail, next to ours}
+We did not run the agents of the three papers, so we cannot show their answers next to ours on the same questions. What we can do is use what the papers themselves report about how their agents fail, and show the same kind of failure in our own plain model (L0) and the result of our full system (L8) on our test questions. Table~\ref{tab:benchagents} puts them side by side. Appendix~\ref{app:llms} lists all models of the three papers with their headline scores.
+
+Two examples show how those agents reply. In ShoppingBench, when no sandal with the requested ``twist'' colour existed, the GPT-4.1 agent recommended a black pair ``as a neutral option'' and reported it as the best match; in another case it wrote ``It is reasonable to conclude that he studied mathematics'' where the true answer was physics \cite{shoppingbench}. In Shopping Companion Bench, GPT-5 described a product as ``100\% safe for humans and pets; electronic ultrasound---no spray, no odor'' although the product view contained none of these facts; it had inferred them from search-result titles \cite{companion}. These are the same two habits we see in our plain model: answer anyway when nothing fits, and state facts nobody checked. ClaimCheck puts a stop in front of each: a code filter that decides the limits, and a check of every claim against reviews before it is said.
+
+\begin{table}[h]\centering\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.2cm}}
+\toprule
+Failure & What the paper reports & Our plain model L0 & Our full system L8 \\
+\midrule
+Breaks a hard limit & ShoppingBench: for GPT-4.1 the average match score is far above the success rate (83.6 against 59.6 on Products Finder; 72.8 against 30.4 on Coupon \& Budget), mostly from partial attribute mismatches; one basket of 2,724.72 reported against a budget of 2,601 \cite{shoppingbench} & Price limit kept in 72.6\% of recommended answers; no limit broken in 55.4\% of constraint questions & Price 100\%; no limit broken in 99--100\% of constraint questions \\
+Substitutes when nothing matches & ShoppingBench: black sandals offered for a colour that does not exist \cite{shoppingbench} & Recommends on all 19 questions where the right answer is ``nothing fits'' (example: a \$19.11 pack for ``black t-shirt below \$1'') & Says it cannot help on 19 of 19 \\
+States attributes nobody checked & Shopping Companion: ``unverified attributes'' are the largest error group, 27 of 69 failed GPT-5 trajectories (39.1\%) \cite{companion} & 78.6\% of recommended answers contain a claim the judge marks unsupported or contradicted & 32.5\%; every statement shown with its review verdict \\
+Weak use of reviews & EComAgentBench: review-opinion rubrics have the lowest satisfaction (33.7 to 67.4\%); in 104 audited failures that retrieved review text, only 28 contained supporting evidence \cite{ecomagent} & Reviews not used & Each claim checked against up to five reviews with a majority rule; ``not enough evidence'' is shown, not hidden \\
+Asking questions & EComAgentBench: shallow-search models ask almost at once (first ask at position 0.06 for gpt-5.4) and are not better on hidden requirements; deep-search models verify more and run out of steps more often \cite{ecomagent} & Never asks (0 of 13 vague questions) & Asks on 13 of 13 vague questions and on no other question \\
+\bottomrule
+\end{tabular}
+\caption{Failures reported by the benchmark papers for their agents, next to the same measure for our plain model and our full system on the 171 test questions. Paper numbers are for other models, catalogs and tasks; they show the kind of failure, not a ranking.}\label{tab:benchagents}
+\end{table}
+
+\textbf{Where ClaimCheck does it properly.} The limits are applied by code, so they cannot be talked away by the model (100\% on price, colour, material and brand). The system refuses instead of substituting. A statement is shown only with the verdict of the review check, so the shopper can see what is supported. The question to the shopper is asked once, and only when the request is vague.
+
+\textbf{Where we are behind or narrower.} The three benchmarks are broader than our study: multi-item baskets, vouchers and budgets across shops, preferences remembered across sessions, and catalogs of 1.2 to 2.7 million products; ours has one product per answer, one clothing catalog of 4,000 listings, five constraint types, 171 template questions and one 7B model. Inside our own results, a third of our recommended answers (32.5\%) still contain a claim the judge marks unsupported; claim checking costs correct answers (L4: 82 of 102 answerable constraint questions against 101 for L3); 27.5\% of recommended answers carry no checked claim; the no-model keyword baseline has a higher plain VSR (Section~\ref{sec:base}); and case a012 shows a contradicted fit claim that does not stop the recommendation. We have not shown that ClaimCheck would transfer to their benchmarks.
+\section{One question, nine configurations}\label{app:ladder}
+The tables below show four test questions, each answered by every configuration from L0 to L8: real recorded answers (temperature 0), unedited. The separate document \texttt{report/ladder\_report.pdf} has eight questions, and \texttt{demo/app.py} (replay mode) shows all 171. Configuration names are those of Table~\ref{tab:main}.
+
+\input{ladder_examples_main.tex}
+
+\section{Language models in the three benchmark papers}\label{app:llms}
+Table~\ref{tab:llms} lists every model that the three benchmark papers report in their main result tables, with the headline number of each paper, next to our own two end points. The numbers of the papers are copied from their tables (ShoppingBench Table~1 \cite{shoppingbench}, Shopping Companion Table~2 \cite{companion}, EComAgentBench Table~3 \cite{ecomagent}); sizes are given only where the paper states them or the model name does. \textbf{The scores of different blocks cannot be compared with each other, and ours cannot be compared with theirs}: the catalogs, tasks, tools and metrics differ, and none of those models was run on our questions. The table shows the range of what other language models reach on their own benchmarks and which of them are small open models like ours; it does not rank them against ClaimCheck.
+
+{\footnotesize
+\input{llm_table.tex}
+}
+\captionof{table}{Models in the benchmark papers and their headline scores, and our results. Scores in percent.}\label{tab:llms}
+
+
+
+
+\begin{thebibliography}{99}\footnotesize
+\setlength{\itemsep}{0pt}
+\bibitem{shoppingbench} J.~Wang, K.~Xiao, Q.~Sun, H.~Zhao, T.~Luo, J.~D.~Zhang, X.~Zeng. ShoppingBench: A Real-World Intent-Grounded Shopping Benchmark for LLM-based Agents. arXiv:2508.04266, 2025.
+\bibitem{companion} Z.~Yu, K.~Xiao, H.~Zhao, T.~Luo, X.~Zeng. Shopping Companion: Benchmarking and Training LLM Agents for Long-Horizon Preference-Grounded E-Commerce Tasks. arXiv:2603.14864, 2026.
+\bibitem{ecomagent} Z.~Du, T.~Li, H.~Zhang. EComAgentBench: Benchmarking Shopping Agents on Long-Horizon Tasks with Distributed Hidden Intent. arXiv:2606.17698, 2026.
+\bibitem{amazon2023} Y.~Hou, J.~Li, Z.~He, A.~Yan, X.~Chen, J.~McAuley. Bridging Language and Items for Retrieval and Recommendation. arXiv:2403.03952, 2024.
+\bibitem{modcloth} R.~Misra, M.~Wan, J.~McAuley. Decomposing Fit Semantics for Product Size Recommendation in Metric Spaces. RecSys, 2018.
+\bibitem{qwen25} Qwen Team. Qwen2.5 Technical Report. arXiv:2412.15115, 2024.
+\bibitem{awq} J.~Lin et al. AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration. arXiv:2306.00978, 2023.
+\bibitem{vllm} W.~Kwon et al. Efficient Memory Management for Large Language Model Serving with PagedAttention. SOSP, 2023.
+\bibitem{rag} P.~Lewis et al. Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks. NeurIPS, 2020.
+\bibitem{bm25} S.~Robertson, H.~Zaragoza. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval 3(4), 2009.
+\bibitem{mcnemar} Q.~McNemar. Note on the sampling error of the difference between correlated proportions or percentages. Psychometrika 12(2):153--157, 1947.
+\bibitem{holm} S.~Holm. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics 6(2):65--70, 1979.
+\bibitem{cohen} J.~Cohen. A coefficient of agreement for nominal scales. Educational and Psychological Measurement 20(1):37--46, 1960.
+\end{thebibliography}
+\end{document}

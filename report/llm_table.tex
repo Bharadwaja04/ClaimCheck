@@ -1,0 +1,53 @@
+\begin{longtable}{@{}p{7.4cm}p{3.2cm}r@{}}
+\toprule Model & Size (if stated) & Score (\%) \\ \midrule \endhead
+\multicolumn{3}{@{}l}{\textbf{ShoppingBench}: average attack-success-rate (ASR) over four shopping intents} \\[2pt]
+SFT+RL-Qwen3-4B (their fine-tuned agent) & 4B & 48.7 \\
+GPT-4.1 & not stated & 48.2 \\
+SFT-Qwen3-4B (their fine-tuned agent) & 4B & 43.6 \\
+o3-mini & not stated & 39.2 \\
+DeepSeek-R1 & not stated & 39.2 \\
+Claude-4-Sonnet & not stated & 39.0 \\
+GPT-4o & not stated & 36.6 \\
+Qwen2.5-max & not stated & 35.9 \\
+Gemini-2.5-Flash & not stated & 35.4 \\
+DeepSeek-V3 & not stated & 35.4 \\
+Qwen3-32B & 32B & 34.0 \\
+Qwen3-235B-A22B & 235B (22B active) & 32.3 \\
+Qwen3-14B & 14B & 26.6 \\
+Gemma-3-27B & 27B & 26.5 \\
+Qwen3-8B & 8B & 21.8 \\
+GPT-4o-mini & not stated & 20.0 \\
+Gemma-3-12B & 12B & 19.3 \\
+Qwen3-4B & 4B & 18.0 \\
+Gemma-3-4B & 4B & 10.9 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Shopping Companion Bench}: average success of two tasks that need remembered preferences, over 1.2M products} \\[2pt]
+GPT-5 & not stated & 64.5 \\
++ RL, outcome and tool-wise reward (theirs) & 4B & 63.5 \\
++ RL, outcome reward (theirs) & 4B & 59.5 \\
+Qwen3-4B-LoRA (their fine-tuned agent) & 4B & 51.5 \\
+GPT-4.1 & not stated & 51.0 \\
+GPT-4o & not stated & 49.0 \\
+Qwen3-Max & not stated & 48.0 \\
+Kimi-K2-Instruct & not stated & 44.5 \\
+DeepSeek-R1 & not stated & 40.5 \\
+Qwen3-Next-80B-A3B & 80B (3B active) & 37.5 \\
+Qwen3-30B-A3B & 30B (3B active) & 33.0 \\
+Gemma-3-27B & 27B & 30.5 \\
+Qwen3-4B & 4B & 25.0 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{EComAgentBench}: accuracy of the final recommendation, 662 tasks, 3.7M products} \\[2pt]
+Opus-4.6 & not stated & 57.1 \\
+GPT-5.4 & not stated & 47.0 \\
+Kimi K2.6 & not stated & 46.4 \\
+GPT-5 & not stated & 39.6 \\
+MiniMax M2.7 & not stated & 36.6 \\
+GPT-5 mini & not stated & 31.6 \\
+Qwen3-30B-A3B & 30B (3B active) & 19.5 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Ours (ClaimCheck)}: Verified Success Rate (VSR), 171 test questions, 4,000 clothing listings} \\[2pt]
+Qwen2.5-7B-Instruct, no fine-tuning, plain (L0) & 7B & 13.5 \\
+Qwen2.5-7B-Instruct, full ClaimCheck (L8) & 7B & 67.3 \\
+same, strict VSR (answers with no checked claim not counted) & 7B & 48.0 \\
+\bottomrule
+\end{longtable}
