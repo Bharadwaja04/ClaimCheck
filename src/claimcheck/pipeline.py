@@ -46,6 +46,7 @@ class Deps:
     retrievers: dict = field(default_factory=dict)       # "bm25"/"dense" -> ReviewRetriever (lazy via get_retriever)
     retriever_factory: object = None
     aspect_cache: dict = field(default_factory=dict)
+    gender_filter: bool = False                          # after-freeze extension; the frozen runs use False
 
     def get_retriever(self, kind: str) -> ReviewRetriever:
         if kind not in self.retrievers:
@@ -53,11 +54,11 @@ class Deps:
         return self.retrievers[kind]
 
 
-def build_deps(llm: LLMClient, catalog: Catalog, retriever_factory=None) -> Deps:
+def build_deps(llm: LLMClient, catalog: Catalog, retriever_factory=None, gender_filter: bool = False) -> Deps:
     from .review_retrieval import make_retriever
     ls = catalog.all_listings()
     return Deps(llm=llm, catalog=catalog, index=CandidateIndex(ls), brand_vocab=build_brand_vocab(ls),
-                retriever_factory=retriever_factory or make_retriever)
+                retriever_factory=retriever_factory or make_retriever, gender_filter=gender_filter)
 
 
 TOOL_PROMPT = """[[TASK:tool_search]]
@@ -92,7 +93,7 @@ def _cand_line(l, evid_text: str = "", asp_text: str = "") -> str:
 
 
 def _cs_from(q: Query, text: str, deps: Deps) -> ConstraintSet:
-    return parse_constraints(text, deps.brand_vocab)
+    return parse_constraints(text, deps.brand_vocab, genders=deps.gender_filter)
 
 
 def run_query(query: Query, flags: Flags, deps: Deps, config_name: str = "?", personas: dict | None = None) -> RunLog:

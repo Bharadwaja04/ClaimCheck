@@ -11,7 +11,8 @@ from __future__ import annotations
 import re
 
 from .schemas import ConstraintSet, Listing
-from .textutil import COLOR_VOCAB, MATERIAL_VOCAB, NEGATORS, detect_categories, tokenize
+from .textutil import (COLOR_VOCAB, MATERIAL_VOCAB, NEGATORS, detect_categories, listing_gender, parse_gender,
+                       tokenize)
 
 _NUM = r"(\d[\d,]*\.?\d*)"
 _CUR = r"(?:\$|usd|rs\.?|₹|inr)?\s*"
@@ -52,7 +53,7 @@ def _vocab_hits(text_lower: str, vocab) -> list:
     return hits
 
 
-def parse_constraints(text: str, brand_vocab=frozenset()) -> ConstraintSet:
+def parse_constraints(text: str, brand_vocab=frozenset(), genders: bool = False) -> ConstraintSet:
     t = (text or "").lower().replace("₹", "₹")
     cs = ConstraintSet()
     m = _BETWEEN.search(t)
@@ -83,6 +84,8 @@ def parse_constraints(text: str, brand_vocab=frozenset()) -> ConstraintSet:
     cs.materials_include = [c for c in cs.materials_include if c not in cs.materials_exclude]
     cs.brands_include = [c for c in cs.brands_include if c not in cs.brands_exclude]
     cs.categories_include = detect_categories(t)
+    if genders:                                  # after-freeze extension; the frozen runs call with genders=False
+        cs.genders_include = parse_gender(t)
     return cs
 
 
@@ -112,6 +115,9 @@ def check_listing(listing: Listing, cs: ConstraintSet) -> dict:
         res["material"] = bool(ok)
     if cs.categories_include:
         res["category"] = (listing.category or "") in cs.categories_include
+    if cs.genders_include:
+        # a title that names the OTHER gender fails; unisex and silent titles pass
+        res["gender"] = listing_gender(listing.title) in ("", "unisex", cs.genders_include[0])
     return res
 
 

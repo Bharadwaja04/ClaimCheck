@@ -56,12 +56,13 @@ class ConstraintSet(_Rec):
     materials_include: list = field(default_factory=list)
     materials_exclude: list = field(default_factory=list)
     categories_include: list = field(default_factory=list)   # canonical: tshirt shirt polo dress jeans pants ...
+    genders_include: list = field(default_factory=list)      # ["men"] or ["women"]; only filled when the gender filter is ON (after-freeze extension)
 
     def is_empty(self) -> bool:
         return not any(
             [self.max_price is not None, self.min_price is not None, self.brands_include, self.brands_exclude,
              self.colors_include, self.colors_exclude, self.materials_include, self.materials_exclude,
-             self.categories_include]
+             self.categories_include, self.genders_include]
         )
 
     def active_types(self) -> list:
@@ -77,6 +78,8 @@ class ConstraintSet(_Rec):
             out.append("material")
         if self.categories_include:
             out.append("category")
+        if self.genders_include:
+            out.append("gender")
         return out
 
 
