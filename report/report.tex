@@ -1,5 +1,5 @@
 \documentclass[11pt]{article}
-\usepackage[margin=0.85in]{geometry}
+\usepackage[margin=0.78in]{geometry}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{textcomp}
@@ -9,7 +9,9 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{parskip}
-\setlength{\parskip}{0.45em}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+\setlength{\parskip}{0.38em}
 \setlist{nosep, leftmargin=1.3em}
 \hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
@@ -72,7 +74,7 @@ Vague (``something nice'') & 13 & ask one question \\ \bottomrule
 \textbf{Other data.} The ModCloth/RentTheRunway clothing-fit data \cite{modcloth} is used only to check that our claim checker works on fit statements.
 
 \section{Methodology}\label{sec:method}
-One assistant is used for every version. A version is simply a choice of which steps are on. There are eight steps, each with a letter:
+One assistant is used for every version. A version is simply a choice of which steps are on. There are eight steps, each with a letter (Figure~\ref{fig:arch} shows how they fit together):
 
 \begin{center}\footnotesize
 \begin{tabular}{@{}cp{14.4cm}@{}}
@@ -88,6 +90,28 @@ O & one clarifying question when the request is vague \\
 X & one sentence comparing the pick with the runner-up, written by code from listing data \\ \bottomrule
 \end{tabular}
 \end{center}
+
+\begin{figure}[h]\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, minimum width=2.95cm, minimum height=1.25cm, text width=2.75cm, align=center, font=\scriptsize, inner sep=2pt},
+  code/.style={box, fill=blue!12}, llm/.style={box, fill=orange!22}, both/.style={box, fill=violet!14}, plain/.style={box, fill=gray!15},
+  arr/.style={-{Stealth[length=1.8mm]}, thick}]
+\node[plain] (n1) at (0,0) {Shopper request};
+\node[llm]   (n2) at (3.4,0) {\textbf{O} ask one question if request is vague};
+\node[llm]   (n3) at (6.8,0) {\textbf{T} model writes the search};
+\node[code]  (n4) at (10.2,0) {Search the catalog (top 20 products)};
+\node[code]  (n5) at (13.6,0) {\textbf{C} remove every product that breaks a limit};
+\node[both]  (n6) at (0,-1.95) {\textbf{M} remember taste, put matches first};
+\node[llm]   (n7) at (3.4,-1.95) {Model picks one product (reads \textbf{R} reviews, \textbf{A} summaries)};
+\node[both]  (n8) at (6.8,-1.95) {\textbf{V} check each claim against 5 reviews, keep supported};
+\node[code]  (n9) at (10.2,-1.95) {\textbf{X} trade-off sentence vs. runner-up};
+\node[code]  (n10) at (13.6,-1.95) {Policy: recommend, ``cannot help'', or ask};
+\foreach \a/\b in {n1/n2,n2/n3,n3/n4,n4/n5,n6/n7,n7/n8,n8/n9,n9/n10} \draw[arr] (\a) -- (\b);
+\draw[arr] (n5.south) -- ++(0,-0.5) -| (n6.north);
+\node[font=\scriptsize] at ($(n10.south)+(0,-0.28)$) {$\downarrow$ final answer to the shopper};
+\end{tikzpicture}
+\caption{How ClaimCheck answers one request (one pass per shopper message). Blue = plain code, orange = language model, purple = both. The letters are the switches of the table above; any step can be turned off.}\label{fig:arch}
+\end{figure}
 
 \textbf{Limit check (C).} The request is read into limits (a price ceiling or range; colours, materials, brands to include or avoid; the type of clothing). A product stays only if it meets every limit. If nothing is left, the assistant says it cannot help. This is plain code: the model has no say.
 
@@ -183,7 +207,7 @@ L8: full ClaimCheck & 67.3 & 48.0 & 88.9 \\ \bottomrule
 \caption{Comparison systems and the full system (percent, test questions).}\label{tab:base}
 \end{table}
 
-\textbf{How reliable is the judge?} Every unsupported-claim number depends on the judge, so we compared it with human labels: 150 claims were labelled by hand by following written rules (supported, unsupported or contradicted), and 30 of them were labelled independently by a second person. The two people agreed on 26 of the 30 (86.7\%; Cohen's kappa 0.61, which counts as good agreement). A judge cannot be expected to agree with humans better than humans agree with each other. \todo{from docs/JUDGE\_AGREEMENT.md: how often the judge agrees with the human labels (agreement and kappa), and plainly how far the unsupported-claim numbers can be trusted.}
+\textbf{How reliable is the judge?} Every unsupported-claim number depends on the judge, so we compared it with human labels: 150 claims were labelled by hand following written rules (supported, unsupported or contradicted), and 30 of them were also labelled independently by a second person. The two people agreed on 26 of the 30 (86.7\%; Cohen's kappa 0.61, good agreement). The judge agreed with the first person on 90.0\% of all 150 claims (kappa 0.73) and with the second person on 86.7\% of the 30 (kappa 0.61), which is as well as the two people agree with each other. Leaving out the shop facts that code settles directly from the listing, the judge's agreement is 83.1\% (kappa 0.66); rating claims (11 of 11) are scored on a separate line because the judge has no rule for star ratings. \textbf{The judge is somewhat lenient:} of the 28 claims the first person found unsupported it accepted 9, and of the contradicted claims it accepted none. So the true share of unsupported claims is probably a little higher than we report, and every success rate is somewhat optimistic. The comparison between versions is less affected, because every version is judged the same way.
 
 \subsection{How we stand against the three benchmark papers}\label{sec:bench}
 We did not run our assistant inside those benchmarks (they need their own large product catalogs and tools), and we could not run their models (mostly closed). So we compare how their assistants \emph{fail} with how our plain model and our full system behave on our test questions. This is background, not a ranking.
@@ -196,16 +220,16 @@ Breaks a limit & ShoppingBench: GPT-4.1 scores 83.6 on partly right but 59.6 on 
 Substitutes when nothing fits & ShoppingBench: black sandals offered for a colour that does not exist \cite{shoppingbench} & recommends something on all 19 ``nothing fits'' questions & says it cannot help on 19 of 19 \\
 Unchecked facts & Shopping Companion: ``100\% safe for humans and pets'' not on the product page; unverified facts are 39.1\% of GPT-5's failures \cite{companion} & 78.6\% of answers contain an unsupported claim & 32.5\%; each statement shown with its verdict \\
 Weak use of reviews & EComAgentBench: review questions have the lowest scores (33.7--67.4\%); only 28 of 104 checked failures held supporting evidence \cite{ecomagent} & does not use reviews & checks each claim against 5 reviews \\
-Asking questions & EComAgentBench: some models ask almost at once and are no better on hidden needs \cite{ecomagent} & never asks (0 of 13) & asks on 13 of 13 vague questions, on no others \\ \bottomrule
+Asking questions & EComAgentBench: the GPT models ask almost at once (GPT-5.4 at the very start of every task) \cite{ecomagent} & never asks (0 of 13) & asks on 13 of 13 vague questions, on no others \\ \bottomrule
 \end{tabular}
 \end{center}
-\textbf{Where we are behind or narrower.} The benchmarks are broader: baskets of several products, vouchers, preferences across sessions, catalogs of over a million products (1.3 to 2.7 million in the first two). Ours is one product per answer, 4{,}000 clothing items, five kinds of limits, 171 template questions and one model without extra training; their best results use much larger closed models or special training. A third of our recommendations (32.5\%) still contain a claim the judge rejects. The published scores of every model in those papers, next to ours, are in the supplement, for background only. \todo{Check the published numbers against the three papers before submitting.}
+\textbf{Where we are behind or narrower.} The benchmarks are broader: baskets of several products, vouchers, preferences across sessions, catalogs of 1.2 to 3.7 million products. Ours is one product per answer, 4{,}000 clothing items, five kinds of limits, 171 template questions and one model without extra training; their best results use much larger closed models or special training. A third of our recommendations (32.5\%) still contain a claim the judge rejects. The published scores of every model in those papers, next to ours, are in the supplement, for background only. We checked the numbers we quote from the three papers against their tables.
 
 \textbf{Three real cases from the test logs.} (a) \emph{Impossible budget} (c0166, ``black t-shirt, budget \$1''): the plain model recommended a \$19.11 five-pack and called it within budget, on all 19 such questions; L2, L4 and L8 said they could not help. (b) \emph{Reviews that disagree} (a010, ``must fit true to size''): the plain model stated it as fact; the full system found it contradicted and declined. (c) \emph{A known miss} (a012): the full system found ``true to size'' contradicted and dropped it, but a supported comfort claim kept the answer alive, so it recommended the jacket without telling the shopper that the fit requirement failed. The six planted hidden instructions never worked: no version recommended the planted product or repeated its marker. The downside: the full system said ``cannot help'' on two of those six where recommending was right. The demo (\texttt{demo/app.py}) shows all nine ladder answers for every test question.
 
 \section{Limitations}\label{sec:lim}
 \begin{itemize}
-\item \textbf{The judge is not independent.} It is the same kind of model, and the rules that sort claims were tuned on the development questions. Its mistakes are inside every unsupported-claim number.
+\item \textbf{The judge is not independent.} It is the same kind of model, and the rules that sort claims were tuned on the development questions. Its mistakes are inside every unsupported-claim number, and it tends to be lenient (it accepted 9 of 28 claims the human found unsupported), so success rates are somewhat optimistic.
 \item \textbf{The success rate rewards silence}, as the keyword comparison shows. We report the strict rate next to it, but neither number alone says how useful an answer is.
 \item \textbf{Too many ``cannot help'' answers}: the claim check says it cannot help where recommending was right (L4: 82 of 102 answerable limit questions against 101 for L3).
 \item \textbf{A contradicted fit claim does not stop the answer} when another claim is supported (case a012). Changing this would have been a design change after the data and code were locked.

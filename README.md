@@ -81,7 +81,7 @@ What the numbers say (details and statistics in the report):
 - **An honest caveat:** keyword search plus the same code filter reaches a higher plain VSR (87.1%) because a recommendation that states nothing cannot state anything unsupported; on strict VSR the order reverses (L8 48.0%, KW+C 11.1%). L0 and L8 are not "worst" and "best" systems, they are the two ends of one ladder.
 - Gender filter: the frozen system has none; an optional filter added after the freeze is off in all reported runs (`results/gender_check.md`).
 
-Judge reliability: two annotators agree on 26 of 30 doubled claims (86.7%, Cohen's kappa 0.61); judge versus human numbers are in `docs/JUDGE_AGREEMENT.md`.
+Judge reliability (`docs/JUDGE_AGREEMENT.md`, per-row table `labels/judge_agreement_rows.csv`): two annotators agree on 26 of 30 doubled claims (86.7%, Cohen's kappa 0.61); the judge agrees with annotator 1 on 90.0% of 150 claims (kappa 0.73) and with annotator 2 on 86.7% of 30 (kappa 0.61), the same as human versus human. The judge is somewhat lenient (it accepted 9 of the 28 claims annotator 1 found unsupported), so success rates are somewhat optimistic.
 
 ## Status
 
