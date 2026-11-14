@@ -1,0 +1,43 @@
+benchmark,metric,model,size_if_stated,score_percent
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,GPT-4.1,,48.2
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,o3-mini,,39.2
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,GPT-4o,,36.6
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,GPT-4o-mini,,20.0
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Gemini-2.5-Flash,,35.4
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Claude-4-Sonnet,,39.0
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Qwen2.5-max,,35.9
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,DeepSeek-R1,,39.2
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,DeepSeek-V3,,35.4
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Qwen3-235B-A22B,235B (22B active),32.3
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Qwen3-32B,32B,34.0
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Qwen3-14B,14B,26.6
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Qwen3-8B,8B,21.8
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Qwen3-4B,4B,18.0
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Gemma-3-27B,27B,26.5
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Gemma-3-12B,12B,19.3
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,Gemma-3-4B,4B,10.9
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,SFT-Qwen3-4B (their fine-tuned agent),4B,43.6
+ShoppingBench,average attack-success-rate (ASR) over four shopping intents,SFT+RL-Qwen3-4B (their fine-tuned agent),4B,48.7
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",GPT-5,,64.5
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",GPT-4.1,,51.0
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",GPT-4o,,49.0
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",Qwen3-Max,,48.0
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",DeepSeek-R1,,40.5
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",Kimi-K2-Instruct,,44.5
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",Gemma-3-27B,27B,30.5
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",Qwen3-Next-80B-A3B,80B (3B active),37.5
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",Qwen3-30B-A3B,30B (3B active),33.0
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",Qwen3-4B,4B,25.0
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products",Qwen3-4B-LoRA (their fine-tuned agent),4B,51.5
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products","+ RL, outcome reward (theirs)",4B,59.5
+Shopping Companion Bench,"average success of two tasks that need remembered preferences, over 1.2M products","+ RL, outcome and tool-wise reward (theirs)",4B,63.5
+EComAgentBench,"accuracy of the final recommendation, 662 tasks, 3.7M products",Opus-4.6,,57.1
+EComAgentBench,"accuracy of the final recommendation, 662 tasks, 3.7M products",GPT-5.4,,47.0
+EComAgentBench,"accuracy of the final recommendation, 662 tasks, 3.7M products",Kimi K2.6,,46.4
+EComAgentBench,"accuracy of the final recommendation, 662 tasks, 3.7M products",GPT-5,,39.6
+EComAgentBench,"accuracy of the final recommendation, 662 tasks, 3.7M products",MiniMax M2.7,,36.6
+EComAgentBench,"accuracy of the final recommendation, 662 tasks, 3.7M products",GPT-5 mini,,31.6
+EComAgentBench,"accuracy of the final recommendation, 662 tasks, 3.7M products",Qwen3-30B-A3B,30B (3B active),19.5
+Ours (ClaimCheck),"Verified Success Rate (VSR), 171 test questions, 4,000 clothing listings","Qwen2.5-7B-Instruct, no fine-tuning, plain (L0)",7B,13.5
+Ours (ClaimCheck),"Verified Success Rate (VSR), 171 test questions, 4,000 clothing listings","Qwen2.5-7B-Instruct, full ClaimCheck (L8)",7B,67.3
+Ours (ClaimCheck),"Verified Success Rate (VSR), 171 test questions, 4,000 clothing listings","same, strict VSR (answers with no checked claim not counted)",7B,48.0

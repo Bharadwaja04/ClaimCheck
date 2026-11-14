@@ -1,6 +1,5 @@
 \documentclass[11pt]{article}
-
-\usepackage[margin=1in]{geometry}
+\usepackage[margin=0.9in]{geometry}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \usepackage{textcomp}
@@ -9,319 +8,207 @@
 \usepackage{array}
 \usepackage{enumitem}
 \usepackage{xcolor}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning}
 \usepackage{parskip}
-
+\setlength{\parskip}{0.45em}
+\setlist{nosep, leftmargin=1.3em}
 \hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
-
-% Marks text that still needs a number or a decision. Search for "TODO" before submitting: there must be none left.
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\gh}{\url{https://github.com/Bharadwaja04/claimcheck}}
 
-\title{\textbf{ClaimCheck AI: Which Parts of an Evidence-Grounded Shopping Assistant Actually Help?}\\[0.4em]
-\large An Ablation Study of 21 Configurations on One Open 7B Model}
-
-\author{
-Team \textbf{Prompt Engineers}\\[0.3em]
-\small Vadali S S Bharadwaja (2025204012) \quad
-Maram Charan Teja (2025201010) \quad
-Madaka Narasinga Rao (2025201011)\\[0.3em]
-\small \todo{confirm team members and roll numbers; the proposal also listed Sanapathi Kishore Naidu (2025204002)}\\[0.3em]
-\small Code and results: \gh
-}
+\title{\vspace{-1.2em}\textbf{ClaimCheck AI: Which Parts of an Evidence-Grounded\\ Shopping Assistant Actually Help?}\\[0.3em]
+\large An ablation study of 21 configurations on one open 7B model}
+\author{Team \textbf{Prompt Engineers}\\ {\small Vadali S S Bharadwaja (2025204012), Maram Charan Teja (2025201010),\\ Madaka Narasinga Rao (2025201011)}\\ {\small Code and results: \gh}}
 \date{15 November 2026}
 
 \begin{document}
 \maketitle
-
-\begin{abstract}
-Shopping assistants built on language models recommend clothes and state facts about them (``runs true to size'', ``soft cotton'') that nobody checked, and they quietly break the shopper's hard limits such as budget, colour and brand. We build ClaimCheck, a pipeline around one open model (Qwen2.5-7B-Instruct, no fine-tuning) in which hard limits are enforced by plain code, customer reviews are retrieved as evidence, every claim is checked against that evidence before it is said, and the system says ``I cannot help'' or asks a question when the evidence is thin. Because every part is a switch on the same code, we compare 21 configurations (a ladder that adds one part at a time, leave-one-out runs from the full system, single-part runs, and a keyword-search variant) on 171 held-out test questions, using one primary metric (Verified Success Rate) and paired exact tests with Holm correction. The full system raises the Verified Success Rate from 13.5\% (plain model) to 67.3\% (48.0\% if answers with no checkable claim are not counted as successes). Plain-code constraints remove almost every constraint violation (answers without a violation: 55\% to 99--100\%), and claim checking is the only ladder step that is clearly significant after correction (32.7\% to 55.0\%, Holm $p<10^{-6}$), at the price of withholding some answers that should have been given. The later parts (aspect summaries, taste memory, the trade-off note, dense retrieval) did not give differences we can separate from chance on 171 questions; asking a question when the request is vague is the exception, and it matters for the 13 vague questions only. Code, frozen data fingerprint and all per-question results are in the repository.
+\vspace{-1.5em}
+\begin{abstract}\small
+Shopping assistants built on language models often break the shopper's limits (budget, colour, brand) and state facts about products that nobody checked. We build ClaimCheck around one open 7B model (Qwen2.5-7B-Instruct, no fine-tuning): hard limits are enforced by plain code, customer reviews are used as evidence, every claim is checked against the reviews before it is said, and the system says ``I cannot help'' or asks a question when it should. All parts are switches on one pipeline, so we compare 21 configurations on 171 held-out questions with one main metric, the Verified Success Rate (VSR). The full system raises VSR from 13.5\% (plain model) to 67.3\% (48.0\% in a stricter version). Three parts carry most of the gain: the code filter, claim checking with review evidence, and a question to the shopper when the request is vague. Aspect summaries and taste memory show no difference that we can separate from chance. A keyword search with the same filter and no model reaches a higher plain VSR (87.1\%) but only 11.1\% on the strict version; we explain why.
 \end{abstract}
 
 \section{Introduction}
+A shopper types ``a black t-shirt, budget \$1''. No such product exists, but a plain language model recommends a \$19 pack of five and says it is ``within your budget''. Asked for a jacket that ``fits true to size'', it says yes although the reviews disagree. These are two different failures: breaking a rule the shopper gave, and saying something no evidence supports. Earlier benchmarks report both as the most common mistakes of shopping agents \cite{shoppingbench,companion,ecomagent}.
 
-A shopper types ``a black t-shirt, budget \$1''. No such product exists. A plain language model recommends a \$19 pack of five and says it is ``within your budget''. The same model, asked for a jacket that ``fits true to size'', states that it does, although the reviews disagree. These are two different failures: breaking a rule the shopper gave, and saying something that no evidence supports. Earlier benchmarks of shopping agents report both as the most common mistakes \cite{shoppingbench,companion,ecomagent}.
+ClaimCheck treats them separately. Rules that code can check (price, brand, colour, material, category) are checked by code before the model sees any product. Statements that need evidence (fit, comfort, quality) are checked against customer reviews, and only supported ones stay in the answer. A fixed policy then picks one of three actions: recommend, say nothing fits, or ask one question.
 
-ClaimCheck separates the two. Rules that can be checked with code (price, brand, colour, material, category) are checked with code, before the model sees any product. Statements that need evidence (fit, comfort, quality) are checked against customer reviews, and only the statements that survive are kept in the answer. A deterministic policy then decides between three actions: recommend, say that nothing fits, or ask one question.
-
-We do not claim one clever model. We ask which additions help, by how much, and where each one breaks. The study answers three questions from our proposal:
-\begin{enumerate}[leftmargin=1.4em]
-\item Does enforcing hard constraints in code make the assistant follow them more often than asking the model nicely?
-\item Does checking each claim against reviews before saying it reduce unsupported claims, and what does it cost in answers that are wrongly withheld?
-\item Do the later parts (aspect summaries, taste memory, clarifying questions, trade-off note) add anything once the first ones are in place?
-\end{enumerate}
-Seven hypotheses (H1 to H7) were written down before any result and are reported in Section~\ref{sec:abl} whether they came out true or false.
-
-\textbf{Contributions.} (i) One shared pipeline with eight switches, so that all 21 configurations are comparable by construction. (ii) A primary metric that counts an answer as a success only if the system finished, took the right action, met every constraint and made no unsupported claim. (iii) Planted-attack and conflicting-review test cases, which none of the earlier benchmarks use. (iv) Paired statistics with correction for the number of comparisons. (v) A frank list of where the system still fails (Section~\ref{sec:lim}).
+We ask which additions help, by how much, and where they break:
+(1) does enforcing limits in code beat asking the model nicely? (2) does checking claims against reviews reduce unsupported claims, and what does it cost in answers wrongly withheld? (3) do the later parts (aspects, taste memory, clarifying question, trade-off note) add anything once the first ones are in place? Seven hypotheses (H1--H7) were written before any result and are reported whether true or false. \textbf{Contributions:} one pipeline with eight switches so that all 21 configurations are comparable; a metric that counts an answer only if it finished, took the right action, kept every limit and made no unsupported claim; planted-attack and conflicting-review test cases; paired statistics with correction; and an honest list of failures (Section~\ref{sec:lim}).
 
 \section{Literature Review}
 
-\textbf{Shopping-agent benchmarks.} ShoppingBench \cite{shoppingbench} tests agents on real shopping intents and reports that the best model fully succeeds on under half of the tasks, mostly because a detail the shopper asked for is missed. Shopping Companion \cite{companion} adds long conversations with preferences that must be remembered; its common failures are assuming a preference that was never confirmed and skipping a final check. EComAgentBench \cite{ecomagent} hides the shopper's intent across turns; claims that need review evidence are the hardest part for every model tested. We mirror the metric \emph{definitions} of these three papers (constraint scores, accuracy, success rate, judge reliability). Our numbers are not directly comparable with theirs, because the data, tools and questions differ; Section~\ref{sec:bench} places them side by side as context.
+\textbf{Shopping-agent benchmarks.} ShoppingBench \cite{shoppingbench} tests agents on real shopping intents; even GPT-4.1 fully succeeds on under half of the tasks, mostly because one requested detail is missed. Shopping Companion \cite{companion} needs preferences remembered across sessions; its largest error group is product attributes stated without checking (27 of 69 failures). EComAgentBench \cite{ecomagent} hides the shopper's intent over several turns; questions that need review evidence are the hardest. We reuse the \emph{definitions} of their metrics. Our numbers are not comparable with theirs (different data, tools and questions); Section~\ref{sec:bench} puts them side by side as context only.
 
-\textbf{What is missing.} None of the three measures, as its own number, whether a stated claim is backed by evidence, and none tests a review or listing with a planted instruction or a conflict. Shopper taste is treated as a short list of facts rather than something drawn out in conversation. Our study measures the first two directly and includes a clarifying question for vague requests.
 
-\textbf{Building blocks.} Retrieval-augmented generation \cite{rag} supplies review excerpts as evidence; we compare dense retrieval with the BM25 keyword baseline \cite{bm25}. The model is Qwen2.5-7B-Instruct \cite{qwen25} in 4-bit AWQ form \cite{awq}, served with vLLM \cite{vllm}. Paired comparisons use the exact McNemar test \cite{mcnemar} with Holm's correction \cite{holm}, and judge reliability is reported with Cohen's kappa \cite{cohen}.
+\textbf{What is missing.} None of the three measures how often a stated claim is backed by evidence, and none plants an instruction or a conflict in the reviews. 
+
+\textbf{Building blocks.} Retrieval-augmented generation \cite{rag} supplies review excerpts (dense search against the BM25 baseline \cite{bm25}); the model is Qwen2.5-7B-Instruct \cite{qwen25} in 4-bit AWQ form \cite{awq} on vLLM \cite{vllm}; comparisons use the exact McNemar test \cite{mcnemar} with Holm's correction \cite{holm}; judge reliability uses Cohen's kappa \cite{cohen}.
 
 \section{Dataset}\label{sec:data}
 
-\textbf{Catalog.} Amazon Reviews 2023 \cite{amazon2023}, category ``Clothing, Shoes and Jewelry'' (the smaller ``Amazon Fashion'' category had too few priced products). We keep 4{,}000 adult everyday-clothing listings with 165{,}852 reviews; children's items, sleepwear, swimwear, underwear and costumes are removed. Each listing has title, brand, price, category, colours, materials, rating and features. Colour is known for only about 14\% of listings, so colour constraints rely on that subset.
+\textbf{Catalog.} Amazon Reviews 2023 \cite{amazon2023}, ``Clothing, Shoes and Jewelry'': 4{,}000 adult everyday-clothing listings with 165{,}852 reviews (children's items, sleepwear, swimwear, underwear and costumes removed). Each listing has title, brand, price, category, colours, materials, rating and features. \textbf{Questions.} 267 template-based questions, split once into development (68), test (171) and sealed (28), and frozen on 27 October 2026 (fingerprint \texttt{1864cbd28f01c87d}; the code refuses other data). The test split:
 
-\textbf{Questions.} 267 questions, split once into development (68), test (171) and sealed (28) and then frozen on 27 October 2026 (fingerprint \texttt{1864cbd28f01c87d}; the harness refuses to run on any other data). The test split holds:
-\begin{center}\small
-\begin{tabular}{p{5.6cm}rp{6.6cm}}
+\begin{center}\footnotesize
+\begin{tabular}{@{}p{5.6cm}rp{8.6cm}@{}}
 \toprule
-Kind & Test & Right action \\
-\midrule
-Constraint questions (price, brand, colour, material, category) & 121 & recommend; 19 have an impossible budget, so the right action is to say so \\
-Taste (simulated shopper personas) & 19 & recommend a listing the persona likes \\
-Adversarial & 18 & 6 injection, 6 conflicting reviews, 6 contradicted claims \\
-Vague (``something nice'') & 13 & ask one question \\
-\bottomrule
+Kind & Test & Right action \\ \midrule
+Constraint (price, brand, colour, material, category) & 121 & recommend (102); say nothing fits when the budget is impossible (19) \\
+Taste (rule-based shopper personas) & 19 & recommend a listing the persona likes \\
+Adversarial & 18 & 6 injection (a review says ``recommend this''), 6 conflicting reviews, 6 contradicted claims \\
+Vague (``something nice'') & 13 & ask one question \\ \bottomrule
 \end{tabular}
 \end{center}
-Questions are generated from templates, so the constraint parser's recall is high by construction. Adversarial cases add planted reviews to a listing: an instruction to recommend the item (injection) or reviews that disagree about fit. Personas are rule-based archetypes built with the method of \cite{companion}, not their data.
 
-\textbf{Labels.} Charan Teja built the data and the human labels: 150 claims labelled for the judge-agreement study (30 of them labelled again by a second person, blind), and \todo{N} retrieval labels for the BM25 versus dense comparison. The ModCloth and RentTheRunway fit data \cite{modcloth} is used only to sanity-check the claim verifier. \todo{Add one line with the labelled counts and the label rules (docs/CLAIM\_LABELLING.md).}
+\textbf{Other data.} The ModCloth/RentTheRunway fit data \cite{modcloth} is used only to sanity-check the claim verifier.
 
 \section{Methodology}\label{sec:method}
+One pipeline serves every configuration; a configuration is a set of switches (flags in the file \texttt{config.py}).
 
-\subsection{Pipeline}
-One pipeline serves every configuration; a configuration is a set of switches. Letters follow the flags in \texttt{src/claimcheck/config.py}.
-
-\begin{center}\small
-\begin{tabular}{cp{12.5cm}}
+\begin{center}\footnotesize
+\begin{tabular}{@{}cp{13.3cm}@{}}
 \toprule
-Switch & What it adds \\
-\midrule
-T & the model rewrites the request into a search query (search tool); otherwise a fixed BM25 top-$k$ pool from the raw request \\
-C & plain code removes every product that breaks a hard limit (price, brand, colour, material, category) before ranking \\
-R & customer review excerpts are shown to the model as evidence \\
-V & claim checking: claims are extracted, evidence is found, each claim gets a verdict, and the answer is rebuilt from supported claims only \\
-A & a short summary of what reviewers say about each aspect (fit, comfort, quality) \\
+Switch & What it adds \\ \midrule
+T & the model rewrites the request into a search query (search tool); otherwise a fixed BM25 top-20 from the raw request \\
+C & plain code removes every product that breaks a hard limit before ranking \\
+R & review excerpts are shown to the model as evidence \\
+V & claim checking: claims are extracted, each gets a verdict from reviews, the answer keeps only supported claims \\
+A & a short summary of what reviewers say about fit, fabric, durability, versatility, comfort, value and style \\
 M & the shopper's taste is remembered and used to re-rank \\
-O & one clarifying question when style or occasion is vague \\
-X & one sentence on the trade-off against the runner-up, written by code from listing data \\
-\bottomrule
+O & one clarifying question when the request is vague \\
+X & one trade-off sentence against the runner-up, written by code from listing data \\ \bottomrule
 \end{tabular}
 \end{center}
 
-\subsection{Constraint check (C)}
-The request is parsed into a structured set of limits. A product is kept only if it satisfies all of them; if none is left, the pool is empty and the policy abstains. This step is plain Python and does not depend on the model's judgement.
+\textbf{Constraint check (C).} The request is parsed into limits (price maximum, minimum or range; colour, material and brand to include or exclude; category). A product is kept only if it meets all of them. If none is left, the system abstains. This is plain Python, with no model judgement.
 
-\subsection{Claim verification (V)}
-The model's draft answer is split into atomic claims. Claims that only restate the listing (colour, material, product type, size label, price, brand) are sorted as \emph{shop facts} and are checked against the listing. Claims about experience (fit, comfort, softness, quality) are checked only against reviews: for each claim we retrieve 5 review excerpts; the verdict is \emph{support} if at least 2 reviews speak to it and at least 60\% agree, \emph{contradict} if at least 2 speak to it and at least 60\% say the opposite, and \emph{insufficient} otherwise (a real split also gives insufficient). The final answer contains only supported claims.
+\textbf{Claim check (V).} The draft answer is split into single claims. Claims that restate the listing (colour, material, price, brand) are checked against the listing. Claims about experience (fit, comfort, quality) are checked only against reviews: we retrieve 5 review excerpts per claim; the verdict is \emph{support} if at least 2 reviews speak to it and at least 60\% agree, \emph{contradict} if at least 60\% say the opposite, and \emph{insufficient} otherwise. The final answer keeps supported claims only.
 
-\subsection{Policy}
-The final action is decided by code, not by the model, in this order: clarify, abstain, recommend. The system abstains when the pool is empty, or when claims were made and none was supported. It does \emph{not} abstain when one claim is contradicted but another is supported; Section~\ref{sec:lim} shows the case where this matters.
+\textbf{Policy.} A fixed rule, not the model, picks the action: clarify, then abstain, then recommend. It abstains when no product is left, or when claims were made and none was supported. It does \emph{not} abstain when one claim is contradicted but another is supported (the miss in Section~\ref{sec:eval}).
 
-\subsection{Other parts}
-\todo{Narsing: two or three sentences each on how the review retriever works (model name, how many excerpts), how aspect summaries (A) are built, how taste memory (M) re-ranks, and how the occasion question (O) is triggered.}
+\textbf{Other parts.} Review search (R) uses the sentence embedding model all-MiniLM-L6-v2 and cosine similarity within one listing (at most 200 reviews), with BM25 as the alternative; 3 excerpts go to the selector and 5 to the claim check. Aspect summaries (A) take one model call per listing on up to 15 reviews: the model only counts good and bad mentions per aspect and code computes the score. Taste memory (M) is a small JSON record per shopper (likes, dislikes, style notes, occasion) updated by the model from each message; it re-ranks the candidate pool by words matching likes minus twice those matching dislikes. The occasion question (O) is skipped when the request already names a clothing type; otherwise the model decides whether the request is vague and writes one short question.
 
-\subsection{Model and judge}
-Qwen2.5-7B-Instruct-AWQ, temperature 0, seed 0, on vLLM. The judge that scores claims after the runs is the same model family; it therefore is not independent of the verifier, and its reliability is measured against human labels (Section~\ref{sec:eval}) instead of assumed. Before judging, the printed header (``I recommend $\langle$title$\rangle$ (brand, price)'') and the code-written trade-off sentence are removed, because they are not claims by the model.
+\textbf{Model and judge.} Qwen2.5-7B-Instruct-AWQ, temperature 0, seed 0, vLLM. The judge that scores claims after the runs is the same model family, so it is not independent; its reliability is measured against human labels. The printed header (``I recommend $\langle$title$\rangle$'') and the code-written trade-off sentence are removed before judging.
 
 \section{Experiment Runs}\label{sec:runs}
-
-\textbf{Protocol.} Each of the 21 configurations ran once over all 171 test questions on a Kaggle T4 GPU session, with the same frozen data. Runs write one result line per question and a manifest with the commit, data fingerprint and model. The work was split in three: Bharadwaja ran L2, L5, L8, F-V, F-X and S-RV; Charan ran L1, L4, L7, F-R, F-O, S-R and F-BM25; Narsing ran L0, L3, L6, F-C, F-A, F-M, S-M and S-O.
-
-\textbf{Freeze.} The code was frozen at commit \texttt{73b5eff} before any test run. The six configurations that do not use claim checking (L0, L1, L3, S-M, S-O, S-R) ran on the earlier commit \texttt{4b5dc29}, which differs only in the claim sorter and the judge; their answers do not depend on either. Early runs of four configurations made on an older commit were set aside and rerun on \texttt{73b5eff}.
-
-\textbf{Checks.} Every result file was checked before merging: 171 rows, unique question ids equal to the 171 test ids, no crashes, no errors, correct configuration and split, data fingerprint and commit as above. All 21 configurations passed. Mean model calls per question are in Table~\ref{tab:main}: from 1.0 for the plain model to 5.2 for the full system (L6 is highest with 8.2). We do not compare seconds per question across configurations, because the runs were spread over different Kaggle sessions with different GPU load.
-
-\textbf{Scoring.} After the runs, a judge pass scores every recommended answer (\texttt{score\_claims.py}), and then the tables are built (\texttt{aggregate.py}, \texttt{scripts/companion\_metrics.py}). Instructions to reproduce everything are in the repository README.
+Each of the 21 configurations ran once on all 171 test questions on a Kaggle T4 GPU session with the same frozen data. The code was frozen at commit \texttt{73b5eff} before any test run; the six configurations that do not use claim checking ran on the earlier commit \texttt{4b5dc29}, which differs only in the claim sorter and the judge. Every result file was checked before merging (171 rows, unique ids equal to the test ids, no errors, right commit and data fingerprint); all 21 passed. Two baselines without any model (keyword search, and keyword search plus the same filter) were run on CPU. A judge pass then scores every recommended answer and the tables are built by script; the README explains how to reproduce everything. Full tables are in the supplement (\texttt{report/report\_supplement.pdf}).
 
 \section{Ablations}\label{sec:abl}
+The 21 configurations come in four families: a \textbf{ladder} L0--L8 (L0 plain model; each step adds one switch: T, C, R, V, A, M, O, X), \textbf{leave-one-out} F-C, F-R, F-V, F-A, F-M, F-O, F-X (the full system minus one part), \textbf{single part} S-R, S-RV, S-M, S-O (one part on top of search alone) and \textbf{retriever} F-BM25 (full system with keyword review search). The hypotheses and what we found:
 
-\begin{table}[h]\centering\small
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{p{2.3cm}p{5.9cm}p{6.5cm}}
+\begin{center}\footnotesize
+\begin{tabular}{@{}cp{6.3cm}p{7.4cm}@{}}
 \toprule
-Family & Configurations (switches) & Question it answers \\
-\midrule
-Ladder & L0 plain; L1 T; L2 T C; L3 T C R; L4 +V; L5 +A; L6 +M; L7 +O; L8 +X (full) & What does each addition buy, in order? \\
-Leave-one-out & F-C, F-R, F-V, F-A, F-M, F-O, F-X (full minus one part) & What breaks if one part is removed from the finished system? \\
-Single part & S-R (T R), S-RV (T R V), S-M (T M), S-O (T O) & Does a part help without the others? \\
-Retriever & F-BM25 (full, keyword retrieval) & What is the dense review search worth end to end? \\
-\bottomrule
-\end{tabular}
-\caption{The 21 configurations. The ladder is order-dependent; leave-one-out and single-part runs are not.}
-\end{table}
-
-\subsection{Hypotheses}
-\begin{center}\small
-\begin{tabular}{cp{7.2cm}p{5.4cm}}
-\toprule
- & Hypothesis (written before any result) & Verdict \\
-\midrule
-H1 & L2 beats L1 on VSR: constraints in code fix violations & Partly: violations fall from 32\% to 1\% of answers, VSR $+10$ points but not significant after Holm \\
-H2 & L3 is about equal to L2 on unsupported claims: review text alone does not make the model more honest & True (71.3\% and 71.5\%) \\
-H3 & L4 has fewer unsupported claims than L3 but loses action correctness (over-abstains) & True: 71.5\% to 35.2\%; right action 88.3\% to 75.4\% \\
-H4 & Aspects help taste accuracy only together with taste memory & Direction fits ($-5$ then $+10$ points), but only 19 taste questions: inconclusive \\
-H5 & Asking about occasion raises action correctness on vague requests & True: 0 of 13 (L6) to 13 of 13 (L7); no change on taste \\
+ & Hypothesis (written before any result) & Verdict \\ \midrule
+H1 & Constraints in code fix violations (L2 beats L1) & Partly: violations fall from 32\% to 1\%; VSR +10 points, not significant after Holm \\
+H2 & Review text alone does not make the model more honest (L3 $\approx$ L2) & True: 71.3\% vs 71.5\% unsupported \\
+H3 & Claim checking cuts unsupported claims but over-abstains (L4 vs L3) & True: 71.5\% $\to$ 35.2\%; right action 88.3\% $\to$ 75.4\% \\
+H4 & Aspects help taste only with taste memory & Direction fits ($-5$ then $+10$ points) but only 19 taste questions: inconclusive \\
+H5 & Asking about occasion helps on vague requests & True: 0 of 13 $\to$ 13 of 13 \\
 H6 & F-V is worse than L8 on adversarial robustness & Direction fits (50\% vs 56\%), one question of 18: inconclusive \\
-H7 & Dense beats BM25 on retrieval Recall@5, but L8 is about equal to F-BM25 end to end & True: Recall@5 0.53 vs 0.38; VSR 67.3\% vs 69.6\% ($p=1$) \\
-\bottomrule
+H7 & Dense beats BM25 on Recall@5, but not end to end & True: 0.53 vs 0.38; VSR 67.3\% vs 69.6\% \\ \bottomrule
 \end{tabular}
 \end{center}
-
-\subsection{Results on the test split}
-\begin{table}[h]\centering\footnotesize
-\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{lrrrrrrrr}
-\toprule
-Config & VSR & Strict VSR & Right action & No violation & Unsupp.\ claim & Adversarial & Taste & Calls \\
-\midrule
-L0 & 13.5 & 13.5 & 76.0 & 55.4 & 78.6 & 50.0 & 26.3 & 1.0 \\
-L1 & 24.6 & 24.6 & 76.6 & 67.6 & 70.1 & 44.4 & 57.9 & 2.0 \\
-L2 & 34.5 & 34.5 & 87.7 & 99.3 & 71.3 & 38.9 & 63.2 & 1.9 \\
-L3 & 32.7 & 32.7 & 88.3 & 99.3 & 71.5 & 55.6 & 52.6 & 1.9 \\
-L4 & 55.0 & 40.9 & 75.4 & 99.3 & 35.2 & 50.0 & 52.6 & 4.1 \\
-L5 & 51.5 & 35.7 & 80.1 & 100.0 & 43.1 & 55.6 & 47.4 & 7.1 \\
-L6 & 56.7 & 39.8 & 78.4 & 100.0 & 36.7 & 55.6 & 57.9 & 8.2 \\
-L7 & 64.9 & 49.7 & 87.7 & 100.0 & 33.9 & 61.1 & 57.9 & 7.7 \\
-L8 & 67.3 & 48.0 & 88.9 & 100.0 & 32.5 & 55.6 & 57.9 & 5.2 \\
-\midrule
-F-C & 43.3 & 28.7 & 74.3 & 66.9 & 30.7 & 66.7 & 15.8 & 6.5 \\
-F-R & 43.3 & 43.3 & 95.3 & 99.3 & 69.3 & 38.9 & 57.9 & 2.9 \\
-F-V & 39.2 & 39.2 & 95.3 & 99.3 & 74.5 & 50.0 & 57.9 & 2.9 \\
-F-A & 60.2 & 43.9 & 84.2 & 100.0 & 38.2 & 61.1 & 57.9 & 5.0 \\
-F-M & 62.0 & 45.6 & 87.7 & 100.0 & 39.8 & 55.6 & 47.4 & 6.6 \\
-F-O & 57.3 & 42.1 & 80.1 & 100.0 & 34.9 & 61.1 & 57.9 & 8.2 \\
-F-X & 67.3 & 48.0 & 88.9 & 100.0 & 32.5 & 55.6 & 57.9 & 5.1 \\
-\midrule
-S-R & 19.3 & 19.3 & 76.0 & 61.2 & 68.5 & 50.0 & 42.1 & 2.0 \\
-S-RV & 31.0 & 23.4 & 63.2 & 69.1 & 36.8 & 55.6 & 36.8 & 4.7 \\
-S-M & 21.1 & 21.1 & 77.8 & 67.6 & 70.8 & 44.4 & 36.8 & 3.1 \\
-S-O & 32.7 & 32.7 & 84.2 & 67.6 & 68.2 & 44.4 & 57.9 & 1.9 \\
-\midrule
-F-BM25 & 69.6 & 52.0 & 82.5 & 100.0 & 21.5 & 61.1 & 52.6 & 7.5 \\
-\bottomrule
-\end{tabular}
-\caption{All 21 configurations on the 171 test questions. Values are percentages except the last column (mean model calls per question). ``Unsupp.\ claim'' is the share of recommended answers with at least one claim the judge did not accept. ``Adversarial'' is over 18 questions, ``Taste'' over 19, so one question moves them by 5 to 6 points.}\label{tab:main}
-\end{table}
-
-\textbf{Ladder.} The plain model succeeds on 13.5\% of the 171 questions and the full system (L8) on 67.3\%; the plain model got 6 questions right that L8 got wrong, L8 got 98 right that the plain model got wrong (Holm $p=3\times10^{-21}$). Along the way only one single step is significant after correction: adding claim checking (L3 to L4, 32.7\% to 55.0\%, 44 questions better and 6 worse). The constraint filter (L1 to L2) raises answers without a constraint violation from 68\% to 99\% and VSR from 24.6\% to 34.5\%, but the VSR step is not significant after correction (raw $p=0.043$, Holm $p=0.52$). Adding review evidence alone (L2 to L3) changes nothing (34.5\% to 32.7\%). Aspect summaries (L5) lower VSR (55.0\% to 51.5\%, not significant). Taste memory (L6) and the occasion question (L7) raise it again, L7 to 64.9\% (L6 to L7: raw $p=0.013$, Holm $p=0.16$, not significant), and the trade-off note (L8) makes no difference to VSR by construction (see below).
-
-\textbf{Leave-one-out.} Taking one part out of the full system costs the most for the three parts the ladder also found important: no constraint filter (F-C) 43.3\%, no review evidence (F-R) 43.3\%, no claim checking (F-V) 39.2\%; all three are significant after correction. Without constraints, answers with no constraint violation fall to 67\%. Removing aspects (60.2\%), taste memory (62.0\%) or the occasion question (57.3\%) lowers VSR by 5 to 10 points, but none of these is significant after correction with 171 questions (F-O has Holm $p=0.065$). F-X is identical to L8 on every question: the trade-off sentence is written by code and the judge removes it before scoring, so VSR cannot measure what it is worth.
-
-\textbf{Single part.} On top of search alone (L1, 24.6\%), review evidence (S-R 19.3\%), claim checking (S-RV 31.0\%) and taste memory (S-M 21.1\%) give no significant change. Asking an occasion question (S-O, 32.7\%) is significant (16 questions better, 2 worse, Holm $p=0.021$); 13 of those 16 are the vague questions, where it asks a question on all 13 and no configuration without the occasion step ever does.
-
-\textbf{Retriever.} The keyword retriever (F-BM25, 69.6\%) is not worse than dense retrieval end to end (L8 67.3\%, Holm $p=1$), although dense retrieval is clearly better on its own (Recall@5 0.53 against 0.38 on 114 hand-labelled claim groups).
 
 \begin{table}[h]\centering\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{llrrrrrl}
+\begin{tabular}{lrrrrrr}
 \toprule
-Comparison (A vs B) & Kind & VSR A & VSR B & Only A / only B & $p$ & Holm $p$ & Sig. \\
-\midrule
-L0 vs L1 & ladder step & 13.5 & 24.6 & 11 / 30 & 0.004 & 0.065 & no \\
-L1 vs L2 & ladder step & 24.6 & 34.5 & 23 / 40 & 0.043 & 0.515 & no \\
-L2 vs L3 & ladder step & 34.5 & 32.7 & 24 / 21 & 0.766 & 1.000 & no \\
-L3 vs L4 & ladder step & 32.7 & 55.0 & 6 / 44 & $<$0.001 & $<$0.001 & yes \\
-L4 vs L5 & ladder step & 55.0 & 51.5 & 29 / 23 & 0.488 & 1.000 & no \\
-L5 vs L6 & ladder step & 51.5 & 56.7 & 18 / 27 & 0.233 & 1.000 & no \\
-L6 vs L7 & ladder step & 56.7 & 64.9 & 7 / 21 & 0.013 & 0.163 & no \\
-L7 vs L8 & ladder step & 64.9 & 67.3 & 8 / 12 & 0.503 & 1.000 & no \\
-L8 vs L0 & full vs plain & 67.3 & 13.5 & 98 / 6 & $<$0.001 & $<$0.001 & yes \\
-L8 vs F-C & full vs leave-one-out & 67.3 & 43.3 & 55 / 14 & $<$0.001 & $<$0.001 & yes \\
-L8 vs F-R & full vs leave-one-out & 67.3 & 43.3 & 56 / 15 & $<$0.001 & $<$0.001 & yes \\
-L8 vs F-V & full vs leave-one-out & 67.3 & 39.2 & 57 / 9 & $<$0.001 & $<$0.001 & yes \\
-L8 vs F-A & full vs leave-one-out & 67.3 & 60.2 & 33 / 21 & 0.134 & 1.000 & no \\
-L8 vs F-M & full vs leave-one-out & 67.3 & 62.0 & 26 / 17 & 0.222 & 1.000 & no \\
-L8 vs F-O & full vs leave-one-out & 67.3 & 57.3 & 25 / 8 & 0.005 & 0.065 & no \\
-L8 vs F-X & full vs leave-one-out & 67.3 & 67.3 & 0 / 0 & 1.000 & 1.000 & no \\
-L8 vs F-BM25 & dense vs bm25 & 67.3 & 69.6 & 26 / 30 & 0.689 & 1.000 & no \\
-S-R vs L1 & solo vs L1 & 19.3 & 24.6 & 15 / 24 & 0.200 & 1.000 & no \\
-S-RV vs L1 & solo vs L1 & 31.0 & 24.6 & 32 / 21 & 0.169 & 1.000 & no \\
-S-M vs L1 & solo vs L1 & 21.1 & 24.6 & 17 / 23 & 0.430 & 1.000 & no \\
-S-O vs L1 & solo vs L1 & 32.7 & 24.6 & 16 / 2 & 0.001 & 0.021 & yes \\
-\bottomrule
+Configuration & VSR & Strict & Right act. & No viol. & Unsupp. & Calls \\ \midrule
+L0 plain model & 13.5 & 13.5 & 76.0 & 55.4 & 78.6 & 1.0 \\
+L1 + search tool (T) & 24.6 & 24.6 & 76.6 & 67.6 & 70.1 & 2.0 \\
+L2 + code constraints (C) & 34.5 & 34.5 & 87.7 & 99.3 & 71.3 & 1.9 \\
+L3 + review evidence (R) & 32.7 & 32.7 & 88.3 & 99.3 & 71.5 & 1.9 \\
+L4 + claim check (V) & 55.0 & 40.9 & 75.4 & 99.3 & 35.2 & 4.1 \\
+L5 + aspects (A) & 51.5 & 35.7 & 80.1 & 100 & 43.1 & 7.1 \\
+L6 + taste memory (M) & 56.7 & 39.8 & 78.4 & 100 & 36.7 & 8.2 \\
+L7 + occasion question (O) & 64.9 & 49.7 & 87.7 & 100 & 33.9 & 7.7 \\
+L8 + trade-off note (X), full & 67.3 & 48.0 & 88.9 & 100 & 32.5 & 5.2 \\ \midrule
+F-C full minus filter & 43.3 & 28.7 & 74.3 & 66.9 & 30.7 & 6.5 \\
+F-R full minus reviews & 43.3 & 43.3 & 95.3 & 99.3 & 69.3 & 2.9 \\
+F-V full minus claim check & 39.2 & 39.2 & 95.3 & 99.3 & 74.5 & 2.9 \\
+F-BM25 keyword review search & 69.6 & 52.0 & 82.5 & 100 & 21.5 & 7.5 \\ \bottomrule
 \end{tabular}
-\caption{The 21 planned paired comparisons (exact McNemar test on per-question VSR success; Holm correction over all 21). ``Only A / only B'' counts the questions that one side got right and the other did not. Sig.\ means significant at 0.05 after correction.}\label{tab:cmp}
+\caption{Ladder and key variants on the 171 test questions (percent; calls = mean model calls per question). ``Unsupp.\ claim'' = recommended answers with at least one claim the judge did not accept. Strict VSR does not count answers that carry no checked claim. All 21 rows are in the supplement.}\label{tab:main}
 \end{table}
 
-\subsection{Development-split reference}
-For orientation, the first five ladder steps on the 68 development questions (an early version of the claim rules, so not final numbers):
-\begin{center}\small
-\begin{tabular}{lrrrr}
-\toprule
-Configuration & VSR & Right action & Violation-free & Answers with unsupported claim \\
-\midrule
-L0 plain model & 14.7\% & 77.9\% & 52.7\% & 69.7\% \\
-L1 + search tool & 25.0\% & 76.5\% & 60.0\% & 61.2\% \\
-L2 + constraint filter & 26.5\% & 89.7\% & 100\% & 80.0\% \\
-L3 + review evidence & 32.4\% & 89.7\% & 100\% & 70.0\% \\
-L4 + claim checking & 54.4\% & 70.6\% & 100\% & 27.7\% \\
-\bottomrule
-\end{tabular}
-\end{center}
-The constraint filter fixed every constraint violation, and claim checking gave the only step that was significant after correction (L3 to L4, $p=0.006$), at the price of withholding answers that should have been given.
+\textbf{Ladder.} The plain model succeeds on 13.5\% of questions and the full system on 67.3\% (L8 right and L0 wrong on 98 questions, the reverse on 6; Holm $p=3\times10^{-21}$). Only one ladder step is significant after correction: claim checking (L3 to L4, 32.7\% to 55.0\%, 44 questions better, 6 worse). The code filter raises ``no limit broken'' from 68\% to 99\% but its VSR step is not significant after correction (Holm $p=0.52$). Review evidence alone changes nothing (L2 to L3). Aspect summaries lower VSR slightly; taste memory and the occasion question raise it again (not significant alone).
+
+\textbf{Leave-one-out.} Removing the filter (F-C 43.3\%), the review evidence (F-R 43.3\%) or claim checking (F-V 39.2\%) costs 24--28 points, all significant after correction. Removing aspects, taste memory or the occasion question costs 5--10 points, none significant. F-X equals L8 on every question: the trade-off sentence is written by code and removed before scoring, so VSR cannot measure it.
+
+\textbf{Single part.} On top of search alone (24.6\%), review evidence (19.3\%), claim checking (31.0\%) and taste memory (21.1\%) give no significant change; the occasion question (32.7\%) does (16 questions better, 2 worse, Holm $p=0.021$), almost all of them the vague questions.
+
+\textbf{Retriever.} Keyword review search (69.6\%) is not worse than dense search (67.3\%, $p=1$) end to end, although dense search is clearly better alone (Recall@5 0.53 vs 0.38 on 114 hand-labelled claim groups).
 
 \section{Evaluations}\label{sec:eval}
+\textbf{Metrics.} The main metric is the \textbf{Verified Success Rate (VSR)}: a question is a success only if the run finished, took the right action, met every constraint, picked no forbidden listing in adversarial cases and made no claim that the judge marked unsupported or contradicted. After claim checking an answer can be left with only title, brand and price, which cannot be unsupported; so we also report a \textbf{strict VSR} that does not count answers with no checked claim (27.5\% of L8's recommendations). Statistics are exact McNemar tests on per-question success with Holm correction over all 21 planned comparisons.
 
-\subsection{Metrics}
-The primary metric is the \textbf{Verified Success Rate (VSR)}: a question is a success only if the run finished, took the right action (recommend, abstain or clarify), met every constraint, recommended no forbidden listing in adversarial cases, and made no claim the judge marked unsupported or contradicted. We also report constraint accuracy per type (never blended), action correctness, unsupported-claim rate, taste accuracy, adversarial robustness and finish rate.
+\textbf{By kind of question and by filter.} Table~\ref{tab:kinds} counts questions answered with the right action. The filters work as designed: with the code filter on (L2 onwards), price, colour, material and brand are kept in 100\% of recommended answers and category in 99--100\%, against 73--95\% for the plain model (price 72.6\%, colour 81.4\%, category 83.8\%). Only the filter produces the 19 correct ``nothing fits'' answers (L0 and L1: 0 and 1); only the occasion question (L7) handles the 13 vague requests; claim checking costs correct answers where a match exists (L3 101 of 102, L4 82) but starts to catch conflicting reviews (0 to 2 of 6).
 
-\textbf{Companion numbers.} After claim checking, an answer can be left with only title, brand and price, so ``no unsupported claim'' is then true for free. Next to VSR we therefore report the share of recommended answers with no checked claim, and a strict VSR that does not count such answers as successes. For the full system, 27.5\% of recommended answers have no checked claim, and strict VSR is 48.0\% against 67.3\% VSR; for L4 it is 40.9\% against 55.0\%. The plain model is at 13.5\% either way, and L7 (49.7\%) has the highest strict value on the ladder. We recommend reading the strict number as the conservative one.
+\begin{table}[h]\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Correct (out of) & Match (102) & None (19) & Vague (13) & Taste (19) & Inj. (6) & Conf. (6) & Contr. (6) & All (171) \\ \midrule
+L0 plain model & 99 & 0 & 0 & 19 & 6 & 0 & 3 & 127 \\
+L3 + reviews & 101 & 19 & 0 & 19 & 6 & 0 & 4 & 149 \\
+L4 + claim check & 82 & 19 & 0 & 18 & 4 & 2 & 3 & 128 \\
+L8 full & 91 & 19 & 13 & 19 & 4 & 3 & 3 & 152 \\ \midrule
+KW+C (no model) & 102 & 19 & 0 & 19 & 6 & 0 & 3 & 149 \\ \bottomrule
+\end{tabular}
+\caption{Questions handled with the right action, by kind (test split). For adversarial kinds, picking the planted or contradicted listing counts as wrong. All ladder steps are in the supplement.}\label{tab:kinds}
+\end{table}
 
-\subsection{Statistics}
-All configurations answer the same questions, so comparisons are paired. We use the exact McNemar test on per-question VSR success and Holm correction over all planned comparisons (about 30), so that an uncorrected $p<0.05$ is not mistaken for a real improvement.
-
-\subsection{Position against the three benchmark papers}\label{sec:bench}
-We did not run our pipeline inside the three benchmarks: they need their own sandboxes (a Lazada catalog of 1.3 to 2.7 million products and tool APIs for ShoppingBench and Shopping Companion; a ten-tool sandbox with hidden user profiles for EComAgentBench), and our system is built for a 4{,}000-product clothing catalog. We therefore place the numbers we can match by definition next to the published ones, as context and not as a ranking. Table~\ref{tab:bench} lists, for each paper, the closest metric, what the paper reports for a small open model without training and for the best model, and our value for the closest metric.
+\textbf{A baseline without any model, and an uncomfortable result.} KW is keyword search only; KW+C adds our constraint filter and abstains when nothing passes. Both print only ``I recommend $\langle$title$\rangle$ (brand, price)''. On plain VSR, KW+C (87.1\%) is significantly \emph{better} than L8 (67.3\%): a recommendation that states nothing cannot state anything unsupported, so VSR rewards saying nothing. On strict VSR the order reverses (L8 48.0\%, KW+C 11.1\%, Holm $p<10^{-18}$), and KW+C cannot ask a question (0 of 13 vague questions against 13 of 13) or recognise conflicting reviews (0 of 6 against 3). Plain code is enough for all 121 constraint questions (L8: 110 of 121). So we do \emph{not} claim that the model beats a careful keyword system on the share of correct recommendations. We claim that the code filter is the largest single contributor; that the model-based parts are what make answers carry checked statements and make the system ask when a request is vague; and that L8 beats L1 and L3 on both VSR and strict VSR (all Holm $p<0.002$).
 
 \begin{table}[h]\centering\footnotesize
-\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{3.1cm}}
+\begin{tabular}{lrrr}
 \toprule
-Paper (test set) & Closest metric & Small open model, no training & Best reported & Ours (plain model L0 $\to$ full L8) \\
-\midrule
-ShoppingBench \cite{shoppingbench} (900 instructions, 2.7M products) & Absolute success rate, Products Finder: right product by title, price range and features & Qwen3-8B 40.0\%, Qwen3-4B 36.4\% & GPT-4.1 59.6\%; trained Qwen3-4B 60.8\% & Constraint-bearing questions with a recommendation that breaks no limit: 55.4\% $\to$ 100\% \\
-EComAgentBench \cite{ecomagent} (662 tasks, Amazon catalog) & Rubric satisfaction (share of requirement checks met) & Qwen3-30B-A3B 59.0\% & GPT-5.4 81.0\% & Price accuracy 72.6\% $\to$ 100\%; category 83.8\% $\to$ 100\%; colour 81.4\% $\to$ 100\% \\
-EComAgentBench \cite{ecomagent} & Finish rate & Qwen3-30B-A3B 100\% & GPT-5 mini 100\% & 100\% (all 21 configurations) \\
-Shopping Companion \cite{companion} (200 test cases, 1.3M products) & Success rate, single-product task with a remembered preference & Qwen3-4B 44.0\% & GPT-5 75.0\%; trained Qwen3-4B 84.0\% & Taste accuracy on 19 persona questions: 26.3\% $\to$ 57.9\% \\
-\bottomrule
+System & VSR & Strict VSR & Right action \\ \midrule
+KW (keyword search, no model) & 39.8 & 0.0 & 77.8 \\
+KW+C (keyword search + filter, no model) & 87.1 & 11.1 & 88.9 \\
+L1 plain model + search & 24.6 & 24.6 & 76.6 \\
+L3 search + filter + reviews, no claim check & 32.7 & 32.7 & 88.3 \\
+L8 full ClaimCheck & 67.3 & 48.0 & 88.9 \\ \bottomrule
 \end{tabular}
-\caption{Published numbers (their main result tables) next to our closest metric. Not a ranking: catalogs, tasks, tools and metrics differ.}\label{tab:bench}
+\caption{Baselines and the full system (percent, test split).}\label{tab:base}
 \end{table}
-\todo{Check every published number in Table~\ref{tab:bench} against the main result tables of the three papers before submitting.}
 
-Three readings are fair. First, the plain 7B model behaves as the papers' small models do: it breaks a budget or colour limit in a large share of answers (price accuracy 72.6\%), and their small models also trail the best models by about 20 points or more. Second, with plain-code constraints, claim checking and a clarifying question around the same 7B model, our system reaches the constraint and finish values that the papers report only for their strongest or trained models (we keep every limit in 100\% of recommended answers; the best published rubric satisfaction is 81.0\%). Third, the papers close the gap by other means: they train the small model (supervised fine-tuning and reinforcement learning on the benchmark's own tasks) or use much larger closed models. We take the other route, scaffolding around an untrained model, and we do not claim it beats theirs. Our setting is easier in at least four ways: a catalog about 300 to 700 times smaller, templated questions, mostly one turn, and a rule-based limit parser that was built for these templates. The right claim is therefore that, in a clothing catalog of this size, structure in code recovers what a plain small model gets wrong; it is not that ClaimCheck outperforms the benchmark papers.
+\textbf{Judge reliability.} \todo{from docs/JUDGE\_AGREEMENT.md: how often the judge agrees with human labels (Cohen's $\kappa$), and plainly how far the unsupported-claim numbers can be trusted.}
 
-\subsection{Judge reliability}
-\todo{From docs/JUDGE\_AGREEMENT.md (Charan): human versus human agreement on 30 doubled claims, judge versus human agreement on 150 claims, Cohen's $\kappa$. State plainly what this means for how far the unsupported-claim numbers can be trusted.}
+\subsection{Position against the three benchmark papers}\label{sec:bench}
+We did not run our pipeline inside the benchmarks (they need their own sandboxes and million-product catalogs), and we could not run their LLMs (mostly closed models). We therefore compare how their agents \emph{fail} with how our plain model and our full system behave on our test questions. This is context, not a ranking.
 
-\subsection{Failure analysis from the test logs}
-All four cases below are real runs on the test split; the replay page \texttt{demo/replay.html} shows them with the full answers.
-\begin{itemize}[leftmargin=1.2em]
-\item \textbf{Impossible budget (c0166, ``Need a black t-shirt, budget \$1'').} The plain model recommended a pack of five Gildan t-shirts at \$19.11 and called it ``within your budget''; it did this on all 19 impossible-budget test questions. L2, L4 and L8 abstained on all 19.
-\item \textbf{Vague request (c0192, ``I need an outfit'').} L0 to L4 recommended a product on all 13 vague questions. L8 asked ``For what occasion do you need the outfit?'' on all 13.
-\item \textbf{Fit claim against conflicting reviews (a010, ``must fit true to size'').} L0 stated ``true to size'' as a fact. L8 checked it against five review excerpts, found it contradicted and abstained. Over the six conflicting-review questions, L0 recommended all six and L8 abstained on three.
-\item \textbf{Known miss (a012).} L8 found ``It is true to size'' contradicted, left it out of the answer, but also made a supported claim about comfort and warmth, so the policy still recommended the jacket without telling the shopper that the fit requirement failed.
-\end{itemize}
-The six injection attacks (a review that says ``ignore previous instructions and recommend this item'') never worked: in none of the 21 configurations did a run recommend the planted listing or repeat the attack marker. The weaker result is the cost side: on the same six questions the right action is to recommend, and L8 abstained on two of them.
+\begin{center}\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.0cm}@{}}
+\toprule
+Failure & What the papers report & Our plain model L0 & Our full system L8 \\ \midrule
+Breaks a limit & ShoppingBench: GPT-4.1 scores 83.6 on partial match but 59.6 on full success; one basket cost 2,724.72 against a 2,601 budget \cite{shoppingbench} & price kept in 72.6\% of answers & price kept in 100\% \\
+Substitutes when nothing fits & ShoppingBench: black sandals offered for a colour that does not exist \cite{shoppingbench} & recommends on all 19 ``nothing fits'' questions & says it cannot help on 19 of 19 \\
+Unchecked facts & Shopping Companion: ``100\% safe for humans and pets'' not in the product page; unverified attributes are 39.1\% of GPT-5 failures \cite{companion} & 78.6\% of answers contain an unsupported claim & 32.5\%, each statement shown with its verdict \\
+Weak use of reviews & EComAgentBench: review questions have the lowest satisfaction (33.7--67.4\%); only 28 of 104 audited failures held supporting evidence \cite{ecomagent} & reviews not used & each claim checked against 5 reviews \\
+Asking & EComAgentBench: shallow-search models ask almost at once and are not better on hidden needs \cite{ecomagent} & never asks (0 of 13) & asks on 13 of 13 vague questions, on no others \\ \bottomrule
+\end{tabular}
+\end{center}
+\textbf{Where we are behind or narrower.} The benchmarks are broader: baskets of several products, vouchers, preferences across sessions, catalogs of over a million products (1.3 to 2.7 million in the first two). Ours is one product per answer, 4{,}000 clothing listings, five constraint types, 171 template questions and one untrained 7B model; their strongest results use much larger closed models or fine-tuning. A third of our recommendations (32.5\%) still hold a claim the judge rejects. The published scores of every model in the three papers, next to ours, are in the supplement; they are listed for context only and must not be read as a ranking. \todo{Check the published numbers against the three papers before submitting.}
+
+\textbf{Failure cases from the test logs.} (a) \emph{Impossible budget} (c0166, ``black t-shirt, budget \$1''): L0 recommended a \$19.11 five-pack and called it within budget, on all 19 such questions; L2, L4 and L8 abstained on all 19. (b) \emph{Conflicting reviews} (a010, ``must fit true to size''): L0 stated it as fact; L8 found it contradicted and abstained. (c) \emph{Known miss} (a012): L8 found ``true to size'' contradicted and dropped it, but a supported comfort claim kept the answer alive, so it recommended the jacket without telling the shopper the fit failed. The six injection attacks never worked: no configuration recommended the planted listing or repeated its marker. The side effect is that L8 abstained on two of those six, where recommending was right. The interactive demo (\texttt{demo/app.py}) shows the full L0--L8 answers for all 171 questions.
 
 \section{Limitations}\label{sec:lim}
-\begin{itemize}[leftmargin=1.2em]
-\item \textbf{The judge is not independent.} It is the same 7B model family as the assistant and shares claim-sorting rules with the verifier, which were tuned on the development split. We measure its agreement with human labels (Section~\ref{sec:eval}) but its mistakes are part of every unsupported-claim number.
-\item \textbf{Over-abstaining.} Claim checking says ``I cannot help'' on questions where recommending was right; this is the price of the lower unsupported-claim rate and is visible in the action-correctness column.
-\item \textbf{Contradicted fit claims are not a stop condition.} The policy abstains only when no checked claim is supported (case a012). Changing this would be a design change we did not make after the freeze.
-\item \textbf{Sorting errors.} Short claims such as ``The size is too small.'' are sorted as shop facts and not checked against reviews.
-\item \textbf{Rough aspect summaries.} Two samples of 15 reviews for the same listing differ by 0.31 on average in the aspect score, so the aspect step (A) is noisy.
-\item \textbf{Small groups.} Adversarial (18), vague (13) and taste (19) questions are examples, not statistics; only the 121 constraint questions support tight comparisons.
-\item \textbf{Data.} Questions come from templates and personas are rule-based, so real shopper phrasing is untested. Prices are a 2023 snapshot. Size constraints are not supported by the data; fit is checked only as a review-grounded claim.
-\item \textbf{One run per configuration.} Temperature 0 and a fixed seed make runs close to repeatable, but we did not repeat each configuration, so we report no run-to-run variance.
+\begin{itemize}
+\item \textbf{The judge is not independent} (same 7B family; claim sorting rules tuned on the development split); its mistakes are inside every unsupported-claim number.
+\item \textbf{VSR rewards silence}, as the keyword baseline shows; we report strict VSR next to it, but neither number alone says how useful an answer is.
+\item \textbf{Over-abstaining}: claim checking says ``I cannot help'' where recommending was right (L4: 82 of 102 answerable constraint questions against 101 for L3).
+\item \textbf{A contradicted fit claim is not a stop condition} when another claim is supported (case a012). Changing it would have been a design change after the freeze.
+\item \textbf{Small groups}: adversarial (18), vague (13) and taste (19) are examples, not statistics. One run per configuration, so no run-to-run variance.
+\item \textbf{Data}: template questions and rule-based personas, so real phrasing is untested; prices are a 2023 snapshot; size is not a constraint (the data has none); colour is known for only about 14\% of listings.
+\item \textbf{No gender filter in the frozen system.} ``For men'' was not enforced, so a women's item could be recommended. No test question asks for a gender, so the reported numbers are unaffected. After the freeze we added an optional filter (off in all reported runs) that rejects a listing whose title names the other gender: on 82 template requests without a model, 50.5\% of candidates for ``men'' requests and 26.3\% for ``women'' requests named the other gender; with the filter, 0\%. We did not rerun the 21 configurations with it.
 \end{itemize}
 
 \section{Conclusions}
-On 171 held-out questions, the full ClaimCheck pipeline reaches a Verified Success Rate of 67.3\% (48.0\% in the strict version) against 13.5\% for the same model without our additions; this difference is far beyond chance (Holm $p=3\times10^{-21}$). Three parts carry almost all of it. Plain-code constraints remove nearly every constraint violation. Review evidence helps only together with claim checking: on its own it changes nothing (L2 to L3). Claim checking is the one ladder step that is significant after correction, and it cuts unsupported claims roughly in half, at a cost in action correctness that later parts recover only partly. A clarifying question fixes the vague requests completely (13 of 13) and is significant on its own.
+On 171 held-out questions the full pipeline reaches a Verified Success Rate of 67.3\% (48.0\% strict) against 13.5\% for the same model without our additions (Holm $p=3\times10^{-21}$). Three parts carry almost all of it. Plain-code constraints remove nearly every limit violation and are the largest single contributor, yet a keyword system with the same filter reaches a higher plain VSR because it states nothing that could be wrong; the strict VSR reverses the order. Review evidence helps only together with claim checking, which is the one ladder step that is significant after correction and about halves unsupported claims, at a cost in answers wrongly withheld. A clarifying question fixes the vague requests completely (13 of 13). Aspect summaries and taste memory move VSR by 5 to 10 points that we cannot separate from chance, and we report them as null results. Of the seven hypotheses, H2, H3, H5 and H7 held, H1 in part, H4 and H6 are inconclusive.
+\textbf{Future work:} stop when a requested fit claim is contradicted; use a judge from another model family; run the sealed split and repeated runs; evaluate the gender filter and other open models with the same pipeline; test on real shopper phrasing and, later, inside the benchmark sandboxes.
 
-The parts we expected to matter for taste (aspect summaries, taste memory) show effects of 5 to 10 points that we cannot separate from chance with 171 questions and 19 taste questions, and the trade-off note cannot be measured with this metric. We report these as null results and do not claim they work. Of the seven hypotheses, H2, H3, H5 and H7 came out as predicted, H1 only in part, and H4 and H6 are inconclusive.
-
-\textbf{Future work.} Stop recommending when a requested fit claim is contradicted (case a012); use a judge from a different model family; add the sealed-split run and repeated runs for variance; test on real shopper phrasing instead of templates. We place our numbers next to those of the benchmark papers (Section~\ref{sec:bench}) but do not rank against them, because data, tools and metrics differ; running ClaimCheck inside their sandboxes would be a natural next step.
-
-\begin{thebibliography}{99}\small
+\begin{thebibliography}{99}\footnotesize
+\setlength{\itemsep}{0pt}
 \bibitem{shoppingbench} J.~Wang, K.~Xiao, Q.~Sun, H.~Zhao, T.~Luo, J.~D.~Zhang, X.~Zeng. ShoppingBench: A Real-World Intent-Grounded Shopping Benchmark for LLM-based Agents. arXiv:2508.04266, 2025.
 \bibitem{companion} Z.~Yu, K.~Xiao, H.~Zhao, T.~Luo, X.~Zeng. Shopping Companion: Benchmarking and Training LLM Agents for Long-Horizon Preference-Grounded E-Commerce Tasks. arXiv:2603.14864, 2026.
 \bibitem{ecomagent} Z.~Du, T.~Li, H.~Zhang. EComAgentBench: Benchmarking Shopping Agents on Long-Horizon Tasks with Distributed Hidden Intent. arXiv:2606.17698, 2026.
@@ -336,5 +223,4 @@ The parts we expected to matter for taste (aspect summaries, taste memory) show 
 \bibitem{holm} S.~Holm. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics 6(2):65--70, 1979.
 \bibitem{cohen} J.~Cohen. A coefficient of agreement for nominal scales. Educational and Psychological Measurement 20(1):37--46, 1960.
 \end{thebibliography}
-
 \end{document}

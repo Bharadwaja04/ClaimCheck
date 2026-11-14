@@ -1,0 +1,46 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{parskip}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+\newcommand{\gh}{\url{https://github.com/Bharadwaja04/claimcheck}}
+\title{\textbf{ClaimCheck AI: The Same Question Answered by L0 to L8}\\[0.3em]\large Recorded answers of the nine ladder configurations on test questions}
+\author{Team \textbf{Prompt Engineers}\\ Vadali S S Bharadwaja (2025204012) \quad Maram Charan Teja (2025201010)\\ Madaka Narasinga Rao (2025201011)}
+\date{15 November 2026}
+\begin{document}
+\maketitle
+
+\section{What this document shows}
+Every row below is a real answer from our own runs on the frozen test split (temperature 0, one open 7B model, no fine-tuning). Nothing was written or edited by hand. The same shopper question is given to nine configurations; each one adds one part to the one before it. The numbers behind these examples are in the main report (Section ``Results by kind of question and by filter'' there); the code that produced this file is \texttt{scripts/ladder\_report.py}, and the interactive version is \texttt{demo/app.py} (replay mode shows all 171 questions).
+
+\begin{center}\small
+\begin{tabular}{@{}lp{13.5cm}@{}}
+\toprule
+Name & What it is \\ \midrule
+L0 & Plain model: reads a fixed list of 20 products and answers \\
+L1 & + search tool (T): the model searches the catalog itself \\
+L2 & + constraints (C): plain code removes products that break price, colour, material, brand or category \\
+L3 & + reviews (R): customer reviews are shown to the model as evidence \\
+L4 & + claim check (V): every claim is checked against reviews; unchecked claims are dropped, and the system can say it cannot help \\
+L5 & + aspect summaries (A): what reviews say about fit, quality and so on \\
+L6 & + taste memory (M): the shopper's past likes re-rank products \\
+L7 & + ask when vague (O): one clarifying question for vague requests \\
+L8 & + trade-off note (X): a comparison sentence written by code. This is the full system. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{How to read the rows.} ``Action'' is what the system did: recommend a product, say it cannot help, or ask a question. A star means that was not the right action for the question. Under ``Claims checked'', each statement the system makes about the product is shown with the verdict of the review check. The first example is the only one where every configuration recommends; in the others the interesting part is when a configuration stops recommending.
+
+\input{ladder_examples.tex}
+
+\section{What the examples show}
+The plain model and the search-only step state facts nobody checked (for example a price limit it did not respect). The constraint filter (L2) fixes limits and the impossible-budget case. Claim checking (L4 onwards) is what stops answers built on contradicted or conflicting reviews, at the price of sometimes saying ``cannot help'' where a good answer existed. Only L7 and L8 ask a question for a vague request. The last conflicting-review example shows a case our full system still gets wrong.
+\end{document}
